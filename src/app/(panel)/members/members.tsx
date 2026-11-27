@@ -104,7 +104,14 @@ const columns = helper.columns([
   helper.accessor("companyRole", {
     header: "Görev",
     sortFn: sortTr,
-    cell: (info) => orDash(info.getValue()),
+    cell: (info) => (
+      <span
+        className="block max-w-30 truncate"
+        title={info.getValue() || undefined}
+      >
+        {orDash(info.getValue())}
+      </span>
+    ),
   }),
   helper.accessor((member) => member.company?.sectorName ?? "", {
     id: "sector",
