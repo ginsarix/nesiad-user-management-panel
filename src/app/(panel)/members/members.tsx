@@ -92,7 +92,7 @@ const columns = helper.columns([
       const company = row.original.company;
       if (!company) return orDash(null);
       return (
-        <span className="flex max-w-80 items-center gap-2">
+        <span className="flex max-w-45 items-center gap-2">
           <CompanyLogo title={company.title} logo={company.logo} />
           <span className="truncate" title={company.title}>
             {company.title}
