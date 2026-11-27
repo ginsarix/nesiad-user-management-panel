@@ -229,11 +229,12 @@ function isApplicationStatus(status: StatusFilter) {
   return status === "candidate" || status === "rejected";
 }
 
-type StatusFilter = MemberStatus | "all";
+type StatusFilter = "no-company" | MemberStatus | "all";
 
 const STATUS_ITEMS: { value: StatusFilter; label: string }[] = [
   { value: "active", label: "Aktif üyeler" },
   { value: "passive", label: "Pasif üyeler" },
+  { value: "no-company", label: "Firmasız üyeler" },
   { value: "candidate", label: "Adaylar" },
   { value: "rejected", label: "Reddedilenler" },
   { value: "all", label: "Tüm üyeler" },
@@ -245,7 +246,12 @@ function parseStatus(value: string | null): StatusFilter {
 }
 
 function matchesStatus(member: MemberListItem, status: StatusFilter) {
-  return status === "all" || member.status === status;
+  const hasCompany = member.company;
+  return (
+    status === "all" ||
+    (status === "no-company" && !hasCompany) ||
+    (member.status === status && hasCompany)
+  );
 }
 
 const SORTABLE_COLUMNS = [
