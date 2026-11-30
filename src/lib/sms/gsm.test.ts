@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginCodeSms, phoneCodeSms } from "../login-code";
+import { phoneCodeSms } from "../login-code";
 import { noticeSettingsSchema } from "../zod-schemas/application-notices";
 import { collectionNoticeSettingsSchema } from "../zod-schemas/collection-notices";
 import { smsFormSchema, smsSettingsSchema } from "../zod-schemas/sms";
@@ -56,7 +56,6 @@ describe("shipped SMS texts", () => {
       DEFAULT_NOTICE_TEMPLATES.rejectedSms,
       DEFAULT_COLLECTION_NOTICE_TEMPLATES.representativeSms,
       DEFAULT_COLLECTION_NOTICE_TEMPLATES.staffSms,
-      loginCodeSms("123456"),
       phoneCodeSms("123456"),
     ];
     for (const text of texts)

@@ -53,6 +53,16 @@ export type ReleaseVersion = {
 export const RELEASE_VERSIONS: ReleaseVersion[] = [
   {
     date: "2026-11-30",
+    revision: 2,
+    entries: [
+      {
+        type: "changed",
+        text: "Girişte istenen doğrulama kodu artık SMS ile değil, yalnızca e-posta adresinize gönderilir; bu yüzden kod ekranındaki “Kod gelmedi, e-postayla gönder” bağlantısı kaldırıldı.",
+      },
+    ],
+  },
+  {
+    date: "2026-11-30",
     entries: [
       {
         type: "new",

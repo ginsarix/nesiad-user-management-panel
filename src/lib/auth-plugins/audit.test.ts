@@ -120,8 +120,7 @@ describe("audit log of better-auth events", () => {
     ]);
     expect(rows.find((r) => r.action === "login_code_sent")).toMatchObject({
       actorId: userId,
-      // tests run in SMS dry run, where the code falls back to email
-      details: [{ label: "Kanal", value: "E-posta (SMS gönderilemedi)" }],
+      details: [{ label: "Kanal", value: "E-posta" }],
     });
     expect(rows.find((r) => r.action === "login")).toMatchObject({
       actorId: userId,

@@ -46,7 +46,7 @@ mkdir -p /var/www/vhosts/<domain>/httpdocs/public /var/www/vhosts/<domain>/nesia
 - `UPLOAD_DIR`: the absolute logo folder from above. Left unset, logos go into the app folder; the deploy is told to keep `uploads/` there, but backups and moves are easier outside it.
 - `NEXT_PUBLIC_APP_URL`: exactly the same value as the GitHub `APP_URL` variable. The build bakes in GitHub's value; the server reads Plesk's.
 - `DEFAULT_ADMIN_EMAIL`, `DEFAULT_ADMIN_PASSWORD`, `DEFAULT_ADMIN_PHONE`: the first admin (section 5).
-- `DEFAULT_ADMIN_PHONE`: the first admin's Turkish mobile number (e.g. `05xx xxx xx xx`). Every account needs a number, so without it the admin isn't created, just as without the email or password. Login codes go to it by SMS and it is trusted without a code. An invalid number stops the admin from being created. It only applies when the default admin is first created; it never changes an account that already exists. Production's admin already exists, so change its number on Panel Kullanıcıları instead.
+- `DEFAULT_ADMIN_PHONE`: the first admin's Turkish mobile number (e.g. `05xx xxx xx xx`). Every account needs a number, so without it the admin isn't created, just as without the email or password. Tahsilat SMS notices go to it and it is trusted without a code. An invalid number stops the admin from being created. It only applies when the default admin is first created; it never changes an account that already exists. Production's admin already exists, so change its number on Panel Kullanıcıları instead.
 
 The app checks these when it starts. A missing or invalid one is printed in the app's log (Node.js page → logs) and every request fails with 500 until it's fixed. Restart the app after changing them.
 
@@ -125,7 +125,7 @@ Also check:
 
 ## 7. SMS login rollout
 
-Login asks for a code after the password, sent by SMS to the account's number. It falls back to email when the SMS can't be sent (NetGSM error, no credit, `SMS_DRY_RUN` on), and "Kod gelmedi, e-postayla gönder" on the code step sends it by email on request. It shipped in two deploys; both are done.
+Login asks for a code after the password. Since 2026-11-30 the code goes only by email (the account's E-posta); the history below is from when it went by SMS to the account's number, with email as the fallback. It shipped in two deploys; both are done.
 
 **Deploy 1** (the feature):
 
@@ -136,7 +136,7 @@ Login asks for a code after the password, sent by SMS to the account's number. I
 **Deploy 2** (after all 4 staff numbers were in):
 
 - The migration makes `user.phone` required (`ALTER TABLE "user" ALTER COLUMN "phone" SET NOT NULL`). It changes no data. If any account still had no number it would fail, and the deploy would stop before uploading the new code; production had none.
-- The "no number, send by email" path is gone: every account has a number, so login codes go by SMS, with the email fallback above.
+- The "no number, send by email" path is gone: every account has a number, so login codes went by SMS, with the email fallback above (until 2026-11-30, when they moved to email only).
 - `DEFAULT_ADMIN_PHONE` is now needed to create the default admin (section 5).
 
 ## Deploying, retrying, rolling back

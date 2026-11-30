@@ -79,9 +79,7 @@ function userFields(user: User) {
 const pendingBefore = new WeakMap<object, User | null>();
 
 const CHANNEL_LABELS: Record<LoginCodeChannel, string> = {
-  sms: "SMS",
   email: "E-posta",
-  email_fallback: "E-posta (SMS gönderilemedi)",
 };
 
 const ADMIN_ACTIONS: Record<string, string> = {

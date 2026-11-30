@@ -151,53 +151,20 @@ describe("login with a code after the password", () => {
     expect((await res.json()).code).toBe("OTP_HAS_EXPIRED");
   });
 
-  it("sends by email only when asked, even with a phone and real SMS", async () => {
+  it("sends the code by email even with a phone and live SMS", async () => {
     const { email } = await newUser();
     const send = vi.fn(fakeNetgsmClient.send);
     vi.mocked(netgsmClient).mockImplementation(() => ({ dryRun: false, send }));
     const headers = await startLogin(email, "verilen-sifre");
     vi.mocked(sendEmail).mockClear();
 
-    await auth.api.sendTwoFactorOTP({ headers, query: { channel: "email" } });
+    expect(await auth.api.sendTwoFactorOTP({ headers })).toEqual({
+      status: true,
+    });
 
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(vi.mocked(sendEmail).mock.calls[0][0].to).toBe(email);
     expect(send).not.toHaveBeenCalled();
-  });
-
-  it("takes the email-only channel from the URL of a browser request", async () => {
-    const { email } = await newUser();
-    const send = vi.fn(fakeNetgsmClient.send);
-    vi.mocked(netgsmClient).mockImplementation(() => ({ dryRun: false, send }));
-    const headers = await startLogin(email, "verilen-sifre");
-    headers.set("origin", env.NEXT_PUBLIC_APP_URL);
-    headers.set("content-type", "application/json");
-    vi.mocked(sendEmail).mockClear();
-
-    const res = await auth.handler(
-      new Request(
-        `${env.NEXT_PUBLIC_APP_URL}/api/auth/two-factor/send-otp?channel=email`,
-        { method: "POST", headers, body: "{}" },
-      ),
-    );
-
-    expect(res.status).toBe(200);
-    expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("sends by SMS when the user has a phone and SMS is live", async () => {
-    const { email } = await newUser();
-    const send = vi.fn(fakeNetgsmClient.send);
-    vi.mocked(netgsmClient).mockImplementation(() => ({ dryRun: false, send }));
-    const headers = await startLogin(email, "verilen-sifre");
-    vi.mocked(sendEmail).mockClear();
-
-    await auth.api.sendTwoFactorOTP({ headers });
-
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0][0].no).toBe("5550000000");
-    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it("only takes the newest code after the password is typed again", async () => {
@@ -218,59 +185,6 @@ describe("login with a code after the password", () => {
 });
 
 describe("the send-otp response", () => {
-  function liveSms() {
-    const send = vi.fn(fakeNetgsmClient.send);
-    vi.mocked(netgsmClient).mockImplementation(() => ({ dryRun: false, send }));
-    return send;
-  }
-
-  it("says the code went by SMS", async () => {
-    const { email } = await newUser();
-    const send = liveSms();
-    const headers = await startLogin(email, "verilen-sifre");
-
-    expect(await auth.api.sendTwoFactorOTP({ headers })).toEqual({
-      status: true,
-      channel: "sms",
-    });
-    expect(send).toHaveBeenCalledTimes(1);
-  });
-
-  it("says the code went by email when SMS fails", async () => {
-    const { email } = await newUser();
-    vi.mocked(netgsmClient).mockImplementation(() => ({
-      dryRun: false,
-      send: vi.fn(async () => ({ status: 200, body: { code: "30" } })),
-    }));
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const headers = await startLogin(email, "verilen-sifre");
-
-    expect(await auth.api.sendTwoFactorOTP({ headers })).toEqual({
-      status: true,
-      channel: "email",
-    });
-    errorSpy.mockRestore();
-  });
-
-  it("says the code went by email when asked, over HTTP", async () => {
-    const { email } = await newUser();
-    const send = liveSms();
-    const headers = await startLogin(email, "verilen-sifre");
-    headers.set("origin", env.NEXT_PUBLIC_APP_URL);
-    headers.set("content-type", "application/json");
-
-    const res = await auth.handler(
-      new Request(
-        `${env.NEXT_PUBLIC_APP_URL}/api/auth/two-factor/send-otp?channel=email`,
-        { method: "POST", headers, body: "{}" },
-      ),
-    );
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: true, channel: "email" });
-    expect(send).not.toHaveBeenCalled();
-  });
-
   it("answers with an error when the code couldn't be sent at all", async () => {
     const { email } = await newUser();
     const headers = await startLogin(email, "verilen-sifre");

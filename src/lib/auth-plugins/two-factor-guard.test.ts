@@ -70,8 +70,8 @@ async function apiError(call: Promise<unknown>) {
 
 // Through the handler like the browser: a direct auth.api call rejects on
 // a before hook's error even with asResponse
-async function send(headers: Headers, query = "") {
-  return browserRequest(`/two-factor/send-otp${query}`, headers);
+async function send(headers: Headers) {
+  return browserRequest("/two-factor/send-otp", headers);
 }
 
 async function verify(headers: Headers, code: string) {
@@ -254,9 +254,9 @@ describe("two-factor guard", () => {
     expect(locked.status).toBe(429);
     expect((await locked.json()).code).toBe("ACCOUNT_TEMPORARILY_LOCKED");
 
-    // "E-postayla gönder" while locked sends nothing
+    // "Yeni kod gönder" while locked sends nothing
     vi.mocked(sendEmail).mockClear();
-    const lockedSend = await send(headers, "?channel=email");
+    const lockedSend = await send(headers);
     expect(lockedSend.status).toBe(429);
     expect((await lockedSend.json()).code).toBe("ACCOUNT_TEMPORARILY_LOCKED");
     expect(sendEmail).not.toHaveBeenCalled();

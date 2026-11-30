@@ -51,7 +51,8 @@ export const auth = betterAuth({
   },
   user: {
     additionalFields: {
-      // where login codes go by SMS; set by the panel, never by the user's own request
+      // SMS-verified number for tahsilat SMS notices; set by the panel, never
+      // by the user's own request
       phone: { type: "string", required: true, input: false },
       // tahsilat notice switches; set only through
       // PATCH /api/panel-users/:id/collection-notices, which audits
@@ -149,7 +150,7 @@ export const auth = betterAuth({
     // created from the panel get the role the admin endpoints require
     admin({ defaultRole: "admin" }),
     initialPassword(),
-    // The code step after the password; only its one-time code (OTP) part is used.
+    // The emailed code step after the password; only its one-time code (OTP) part is used.
     // Before auditLog so its sign-in hook has already replaced the session
     // with the pending two_factor cookie when the audit hook runs.
     twoFactor({
@@ -158,22 +159,12 @@ export const auth = betterAuth({
       totpOptions: { disable: true },
       otpOptions: {
         sendOTP: async ({ user, otp }, ctx) => {
-          // "E-postayla gönder" on the code step asks for ?channel=email
-          const emailOnly = ctx?.query?.channel === "email";
+          // login codes go only by email
           if (FAKE_LOGIN_CODE) {
-            if (ctx) rememberLoginCodeChannel(ctx, emailOnly ? "email" : "sms");
+            if (ctx) rememberLoginCodeChannel(ctx, "email");
             return;
           }
-          const channel = await deliverLoginCode({
-            user: {
-              name: user.name,
-              email: user.email,
-              // UserWithTwoFactor doesn't carry the additional fields' types
-              phone: (user as typeof user & { phone: string }).phone,
-            },
-            code: otp,
-            emailOnly,
-          });
+          const channel = await deliverLoginCode({ user, code: otp });
           if (ctx) rememberLoginCodeChannel(ctx, channel);
         },
         period: 5, // minutes
