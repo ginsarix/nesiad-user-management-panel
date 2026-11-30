@@ -7,8 +7,8 @@ import type { FieldError as FormFieldError } from "react-hook-form";
 import { SearchCombobox } from "@/components/search-combobox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { cashAccountItems } from "@/lib/cash-account-items";
-import { periodIndexFor } from "@/lib/cash-account-periods";
-import { displayToIso, isoToDisplay } from "@/lib/dates";
+import { periodIndexFor, periodTitle } from "@/lib/cash-account-periods";
+import { displayToIso } from "@/lib/dates";
 import type { CashAccountListItem } from "@/lib/fetches/cash-account";
 import { formatAmount } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -76,9 +76,7 @@ export function CashAccountSection({
             ) : (
               <span className="text-muted-foreground">
                 Bakiye
-                {balance?.startDate &&
-                  ` (${isoToDisplay(balance.startDate)} dönemi)`}
-                :{" "}
+                {balance?.period && ` (${periodTitle(balance.period)} dönemi)`}:{" "}
                 <span
                   className={cn(
                     "font-medium tabular-nums text-foreground",
@@ -111,11 +109,19 @@ export function CashAccountSection({
 function periodBalance(
   account: CashAccountListItem,
   iso: string,
-): { startDate: string | null; amount: string | null } | "outside" {
+):
+  | {
+      period: { startDate: string; endDate: string } | undefined;
+      amount: string | null;
+    }
+  | "outside" {
   if (!iso) {
-    return { startDate: account.currentPeriodStart, amount: account.balance };
+    const current = account.periods.find(
+      (period) => period.startDate === account.currentPeriodStart,
+    );
+    return { period: current, amount: account.balance };
   }
   const period = account.periods[periodIndexFor(account.periods, iso)];
   if (!period) return "outside";
-  return { startDate: period.startDate, amount: period.balance };
+  return { period, amount: period.balance };
 }

@@ -5,7 +5,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 import { InfoFields, PassiveTag } from "@/components/info-fields";
 import { buttonVariants } from "@/components/ui/button";
-import { isoToDisplay } from "@/lib/dates";
+import { periodTitle } from "@/lib/cash-account-periods";
 import { getCashAccount } from "@/lib/fetches/cash-account";
 import { listHref } from "@/lib/list-href";
 import { formatAmount } from "@/lib/money";
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { CarryOverBox } from "./carry-over-box";
 import { DeleteCashAccountButton } from "./delete-cash-account-button";
 import { OutsidePeriodsNotice } from "./outside-periods-notice";
-import { PeriodTabs } from "./period-tabs";
+import { PeriodView } from "./period-view";
 import { ToggleActiveButton } from "./toggle-active-button";
 
 export function CashAccountDetails({ id }: { id: number }) {
@@ -22,9 +22,9 @@ export function CashAccountDetails({ id }: { id: number }) {
     queryFn: () => getCashAccount(id),
   });
 
-  const currentStart = account?.periods.find(
+  const current = account?.periods.find(
     (period) => period.id === account.currentPeriodId,
-  )?.startDate;
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -62,7 +62,7 @@ export function CashAccountDetails({ id }: { id: number }) {
                     ? "—"
                     : formatAmount(account.balance)}
                 </span>
-                {currentStart && <> ({isoToDisplay(currentStart)} dönemi)</>}
+                {current && <> ({periodTitle(current)} dönemi)</>}
               </p>
             </div>
             <div className="ml-auto flex gap-2">
@@ -99,7 +99,7 @@ export function CashAccountDetails({ id }: { id: number }) {
             key={account.periods.map((period) => period.id).join()}
             account={account}
           />
-          <PeriodTabs account={account} />
+          <PeriodView account={account} />
         </>
       )}
     </div>

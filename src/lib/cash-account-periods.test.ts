@@ -9,6 +9,7 @@ import {
   periodIndexFor,
   periodRangeText,
   periodsAuditText,
+  periodTitle,
 } from "./cash-account-periods";
 
 const P = [
@@ -75,6 +76,14 @@ describe("nextPeriodStart", () => {
   it("is the day after the end", () => {
     expect(nextPeriodStart("2025-12-31")).toBe("2026-01-01");
     expect(nextPeriodStart("2024-02-28")).toBe("2024-02-29");
+  });
+});
+
+describe("periodTitle", () => {
+  it("is start / end", () => {
+    expect(
+      periodTitle({ startDate: "2026-01-01", endDate: "2026-12-31" }),
+    ).toBe("01.01.2026 / 31.12.2026");
   });
 });
 

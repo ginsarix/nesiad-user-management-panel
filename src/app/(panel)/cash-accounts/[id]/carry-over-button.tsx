@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { isoToDisplay } from "@/lib/dates";
+import { periodTitle } from "@/lib/cash-account-periods";
 import { type CashAccount, carryOver } from "@/lib/fetches/cash-account";
 import { formatAmount } from "@/lib/money";
 
@@ -73,11 +73,11 @@ export function CarryOverButton({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {isoToDisplay(from.startDate)} dönemi {isoToDisplay(to.startDate)}{" "}
-            dönemine devredilsin mi?
+            {periodTitle(from)} dönemi {periodTitle(to)} dönemine devredilsin
+            mi?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {isoToDisplay(to.startDate)} başlangıç bakiyesi:{" "}
+            {periodTitle(to)} başlangıç bakiyesi:{" "}
             <span className="tabular-nums">
               {formatAmount(to.openingBalance)} → {formatAmount(from.balance)}
             </span>

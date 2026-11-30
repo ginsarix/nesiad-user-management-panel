@@ -69,6 +69,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
       },
       {
         type: "changed",
+        text: "Kasa - Banka sayfasında dönemler sekmeler yerine Dönem seçim kutusundan seçiliyor ve her dönem başlangıç / bitiş tarihiyle (ör. 01.01.2026 / 31.12.2026) gösteriliyor.",
+      },
+      {
+        type: "changed",
         text: "Genel Bakış'taki Bu yıl tahsilatı olmayan aktif üyeler kutusu Bu yıl aidatı olmayan aktif üyeler oldu: artık yalnızca bu yıl Aidat türünde tahsilatı olmayan aktif üyeleri listeler.",
       },
       {

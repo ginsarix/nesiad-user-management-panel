@@ -1,11 +1,18 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
+import { useState } from "react";
 import { CollectionsSection } from "@/components/collections-section";
 import { PaymentsSection } from "@/components/payments-section";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { isCarryStale, periodRangeText } from "@/lib/cash-account-periods";
-import { isoToDisplay } from "@/lib/dates";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { isCarryStale, periodTitle } from "@/lib/cash-account-periods";
 import type { CashAccount } from "@/lib/fetches/cash-account";
 import { formatAmount } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -29,8 +36,11 @@ function Figure({ label, amount }: { label: string; amount: string }) {
   );
 }
 
-/** One tab per period, oldest first, opening on `openingPeriodId` */
-export function PeriodTabs({ account }: { account: CashAccount }) {
+/**
+ * The Dönem picker and the picked period's figures and records; opens on
+ * `openingPeriodId`
+ */
+export function PeriodView({ account }: { account: CashAccount }) {
   const { periods } = account;
   if (periods.length === 0) {
     return (
@@ -39,43 +49,71 @@ export function PeriodTabs({ account }: { account: CashAccount }) {
       </p>
     );
   }
-  const opening = String(account.openingPeriodId ?? periods[0].id);
+  const opening = account.openingPeriodId ?? periods[0].id;
+  // a new opening period (e.g. after an edit) resets the pick
+  return <PeriodPicker key={opening} account={account} opening={opening} />;
+}
+
+function PeriodPicker({
+  account,
+  opening,
+}: {
+  account: CashAccount;
+  opening: number;
+}) {
+  const { periods } = account;
+  const [pickedId, setPickedId] = useState(opening);
+  // the picked period may have been deleted meanwhile
+  const period =
+    periods.find((p) => p.id === pickedId) ??
+    periods.find((p) => p.id === opening) ??
+    periods[0];
+  const items = periods.map((p) => ({
+    value: String(p.id),
+    label: periodTitle(p),
+  }));
 
   return (
-    <Tabs key={opening} defaultValue={opening} className="flex flex-col gap-3">
-      <TabsList className="h-auto flex-wrap">
-        {periods.map((period) => (
-          <TabsTrigger key={period.id} value={String(period.id)}>
-            {isoToDisplay(period.startDate)}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {periods.map((period) => (
-        <TabsContent
-          key={period.id}
+    <div className="flex flex-col gap-3">
+      <Field className="w-full sm:w-64">
+        <FieldLabel htmlFor="period">Dönem</FieldLabel>
+        <Select
+          items={items}
           value={String(period.id)}
-          className="flex flex-col gap-4"
+          onValueChange={(value) => setPickedId(Number(value))}
         >
-          <PeriodSummary account={account} period={period} />
-          <div className="grid items-start gap-4 xl:grid-cols-2">
-            <CollectionsSection
-              of="cashAccount"
-              id={account.id}
-              canAdd={account.active}
-              from={period.startDate}
-              to={period.endDate}
-            />
-            <PaymentsSection
-              of="cashAccount"
-              id={account.id}
-              canAdd={account.active}
-              from={period.startDate}
-              to={period.endDate}
-            />
-          </div>
-        </TabsContent>
-      ))}
-    </Tabs>
+          <SelectTrigger id="period" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <div className="flex flex-col gap-4">
+        <PeriodSummary account={account} period={period} />
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <CollectionsSection
+            of="cashAccount"
+            id={account.id}
+            canAdd={account.active}
+            from={period.startDate}
+            to={period.endDate}
+          />
+          <PaymentsSection
+            of="cashAccount"
+            id={account.id}
+            canAdd={account.active}
+            from={period.startDate}
+            to={period.endDate}
+          />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -94,9 +132,6 @@ function PeriodSummary({
 
   return (
     <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-      <p className="text-sm text-muted-foreground">
-        {periodRangeText(period.startDate, period.endDate)}
-      </p>
       <div className="flex flex-wrap gap-x-8 gap-y-3">
         <Figure label="Başlangıç Bakiyesi" amount={period.openingBalance} />
         <Figure label="Tahsilatlar" amount={period.collected} />
@@ -107,7 +142,7 @@ function PeriodSummary({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-900 dark:text-amber-200">
           <TriangleAlert className="size-4 shrink-0" />
           <span>
-            {isoToDisplay(source.startDate)} döneminden devredilen{" "}
+            {periodTitle(source)} döneminden devredilen{" "}
             {formatAmount(period.carriedAmount ?? "0")}; kaynağın güncel
             bakiyesi {formatAmount(source.balance)}.
           </span>

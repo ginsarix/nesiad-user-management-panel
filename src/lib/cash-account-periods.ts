@@ -60,7 +60,12 @@ export function nextPeriodStart(endDate: string): string {
   return shiftIso(endDate, (date) => addDays(date, 1));
 }
 
-/** "01.01.2026 – 31.12.2026" */
+/** A period's name on the page: "01.01.2026 / 31.12.2026" */
+export function periodTitle(period: PeriodRange): string {
+  return `${isoToDisplay(period.startDate)} / ${isoToDisplay(period.endDate)}`;
+}
+
+/** "01.01.2026 – 31.12.2026", as the audit log writes it */
 export function periodRangeText(startDate: string, endDate: string): string {
   return `${isoToDisplay(startDate)} – ${isoToDisplay(endDate)}`;
 }

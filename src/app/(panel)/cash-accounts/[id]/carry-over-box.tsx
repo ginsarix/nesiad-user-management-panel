@@ -9,8 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { defaultCarryPair } from "@/lib/cash-account-periods";
-import { isoToDisplay } from "@/lib/dates";
+import { defaultCarryPair, periodTitle } from "@/lib/cash-account-periods";
 import type { CashAccount } from "@/lib/fetches/cash-account";
 import { CarryOverButton } from "./carry-over-button";
 
@@ -37,7 +36,7 @@ export function CarryOverBox({ account }: { account: CashAccount }) {
   const from = sources.find((period) => period.id === fromId);
   const item = (period: (typeof periods)[number]) => ({
     value: String(period.id),
-    label: isoToDisplay(period.startDate),
+    label: periodTitle(period),
   });
 
   if (!initial) return null;
@@ -47,7 +46,7 @@ export function CarryOverBox({ account }: { account: CashAccount }) {
       <h3 className="border-b px-4 py-2.5 text-sm font-medium">Devir</h3>
       <div className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-end gap-3">
-          <Field className="w-40">
+          <Field className="w-60">
             <FieldLabel htmlFor="carry-from">Kaynak dönem</FieldLabel>
             <Select
               items={sources.map(item)}
@@ -60,7 +59,7 @@ export function CarryOverBox({ account }: { account: CashAccount }) {
               <SelectContent>
                 {sources.map((period) => (
                   <SelectItem key={period.id} value={String(period.id)}>
-                    {isoToDisplay(period.startDate)}
+                    {periodTitle(period)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -69,7 +68,7 @@ export function CarryOverBox({ account }: { account: CashAccount }) {
           <span className="pb-2 text-muted-foreground" aria-hidden>
             →
           </span>
-          <Field className="w-40">
+          <Field className="w-60">
             <FieldLabel htmlFor="carry-to">Hedef dönem</FieldLabel>
             <Select
               items={periods.slice(1).map(item)}
@@ -91,7 +90,7 @@ export function CarryOverBox({ account }: { account: CashAccount }) {
               <SelectContent>
                 {periods.slice(1).map((period) => (
                   <SelectItem key={period.id} value={String(period.id)}>
-                    {isoToDisplay(period.startDate)}
+                    {periodTitle(period)}
                   </SelectItem>
                 ))}
               </SelectContent>
