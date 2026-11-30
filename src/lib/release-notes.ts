@@ -75,6 +75,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
         type: "changed",
         text: "Yan menüdeki Yönetim başlığı Parametreler oldu ve SMS bu başlığın altına, Panel Kullanıcıları'nın üstüne taşındı.",
       },
+      {
+        type: "changed",
+        text: "Üye ekleme ve düzenleme formundaki Organizasyonlar bölümünün adı Dernekteki Görevleri oldu.",
+      },
     ],
   },
   {

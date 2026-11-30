@@ -70,7 +70,7 @@ export function OrganizationsSection({ form }: { form: MemberFormApi }) {
   return (
     <section className="rounded-lg border bg-card">
       <h2 className="border-b px-4 py-2.5 text-sm font-medium">
-        Organizasyonlar
+        Dernekteki Görevleri
       </h2>
 
       <div className="flex flex-col gap-3 p-4">
