@@ -62,6 +62,14 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
         type: "improved",
         text: "Panel Kullanıcıları tablosu sayfanın tamamını kaplıyor; uzun e-posta adresleri yer darsa kısaltılır, üzerine gelince tamamı görünür.",
       },
+      {
+        type: "new",
+        text: "Üyeler sayfasındaki durum seçimine Firmasız üyeler eklendi; firması olmayan üyeler artık yalnızca burada ve Tüm üyeler'de listelenir.",
+      },
+      {
+        type: "improved",
+        text: "Üyeler tablosunda Firma ve Görev sütunları daraltıldı; uzun yazılar kısaltılır, üzerine gelince tamamı görünür.",
+      },
     ],
   },
   {
