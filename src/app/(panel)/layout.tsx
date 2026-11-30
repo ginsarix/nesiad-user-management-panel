@@ -27,7 +27,10 @@ export default async function PanelLayout({
         versions={unseenReleaseVersions(user.releaseNotesSeen ?? null)}
       />
       <AppSidebar />
-      <SidebarInset>
+      {/* min-w-0 lets the content area shrink to the space beside the
+          sidebar, so wide tables scroll inside their own box instead of
+          making the page scroll sideways under the fixed sidebar */}
+      <SidebarInset className="min-w-0">
         <AppHeader user={{ name: user.name, email: user.email }} />
         <div className="flex-1 p-5">{children}</div>
       </SidebarInset>

@@ -52,6 +52,15 @@ export type ReleaseVersion = {
  */
 export const RELEASE_VERSIONS: ReleaseVersion[] = [
   {
+    date: "2026-11-30",
+    entries: [
+      {
+        type: "fixed",
+        text: "Geniş tablolarda sağa kaydırınca sayfa başlığı ve tablo başlığı artık yan menünün üstüne binmiyor; tablo kendi kutusunda kayar.",
+      },
+    ],
+  },
+  {
     date: "2026-11-27",
     entries: [
       {
