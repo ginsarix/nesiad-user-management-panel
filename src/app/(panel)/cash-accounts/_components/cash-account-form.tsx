@@ -37,11 +37,13 @@ function formField(error: unknown) {
   return null;
 }
 
-/** A new account starts with one period from 01.01 of this year */
+/** A new account starts with one period: this calendar year */
 function newAccountPeriods() {
+  const year = todayInIstanbul().slice(0, 4);
   return [
     {
-      startDate: isoToDisplay(`${todayInIstanbul().slice(0, 4)}-01-01`),
+      startDate: isoToDisplay(`${year}-01-01`),
+      endDate: isoToDisplay(`${year}-12-31`),
       openingBalance: "",
     },
   ];
@@ -61,6 +63,7 @@ export function CashAccountForm({ account }: { account?: CashAccount }) {
         ? account.periods.map((period) => ({
             id: period.id,
             startDate: isoToDisplay(period.startDate),
+            endDate: isoToDisplay(period.endDate),
             openingBalance:
               period.openingBalance === "0.00"
                 ? ""

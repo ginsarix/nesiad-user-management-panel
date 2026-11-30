@@ -17,8 +17,8 @@ import { cn } from "@/lib/utils";
  * The Kasa - Banka an ödeme or tahsilat goes through, as its own section
  * under the form: Aktif accounts (plus `currentId`, the record's own, when
  * editing), and the saved Bakiye of the picked account's period that `date`
- * (the form's, as typed) falls in, with a link to the account. A date
- * before every period gets a warning; the save isn't refused.
+ * (the form's, as typed) falls in, with a link to the account. A date in
+ * none of its periods is shown as an error: the API refuses to save it.
  */
 export function CashAccountSection({
   accounts,
@@ -69,9 +69,9 @@ export function CashAccountSection({
         {picked && (
           <div className="flex flex-col justify-end gap-1 text-sm sm:pb-2">
             {balance === "outside" ? (
-              <span className="flex items-start gap-1.5 text-amber-800 dark:text-amber-200">
+              <span className="flex items-start gap-1.5 text-destructive">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-                Bu tarih hesabın hiçbir dönemine girmiyor; bakiyelere sayılmaz.
+                Bu tarih hesabın hiçbir dönemine girmiyor; kaydedilemez.
               </span>
             ) : (
               <span className="text-muted-foreground">
@@ -105,8 +105,8 @@ export function CashAccountSection({
 
 /**
  * The account's Bakiye for a record dated `iso`: that date's period, or the
- * current period's while no valid date is typed; "outside" before the
- * first period
+ * current period's while no valid date is typed; "outside" when the date
+ * is in none of its periods
  */
 function periodBalance(
   account: CashAccountListItem,

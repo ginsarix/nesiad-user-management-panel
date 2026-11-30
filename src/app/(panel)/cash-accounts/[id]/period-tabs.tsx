@@ -95,7 +95,7 @@ function PeriodSummary({
   return (
     <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <p className="text-sm text-muted-foreground">
-        {periodRangeText(period.startDate, period.nextStartDate)}
+        {periodRangeText(period.startDate, period.endDate)}
       </p>
       <div className="flex flex-wrap gap-x-8 gap-y-3">
         <Figure label="Başlangıç Bakiyesi" amount={period.openingBalance} />
