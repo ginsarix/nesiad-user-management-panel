@@ -1,6 +1,7 @@
 /** Client-safe: no db imports. Helpers for the dashboard (Genel Bakış). */
 import { addMonths, format, subDays } from "date-fns";
 import { ISO_FORMAT, membershipYears, parseIsoDate } from "./dates";
+import { sumAmounts } from "./money";
 import { compareTr } from "./turkish";
 
 /** How many days of celebrations "Yaklaşan kutlamalar" looks ahead, today included */
@@ -20,14 +21,22 @@ export const CASH_ACCOUNT_LIST_SIZE = 5;
 
 /**
  * The first Kasa - Banka accounts by name, in the Kasa - Banka list's
- * default order, with how many there are in all
+ * default order, with how many there are in all and the Bakiye of all of
+ * them together: an account with no current period (null) adds nothing,
+ * and the total is null when none has one
  */
-export function firstCashAccounts<T extends { name: string }>(accounts: T[]) {
+export function firstCashAccounts<
+  T extends { name: string; balance: string | null },
+>(accounts: T[]) {
+  const balances = accounts.flatMap((account) =>
+    account.balance === null ? [] : [account.balance],
+  );
   return {
     count: accounts.length,
     top: accounts
       .toSorted((a, b) => compareTr(a.name, b.name))
       .slice(0, CASH_ACCOUNT_LIST_SIZE),
+    total: balances.length ? sumAmounts(balances) : null,
   };
 }
 

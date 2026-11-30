@@ -530,7 +530,7 @@ function MembersWithoutAidat({ data }: { data: DashboardData }) {
 }
 
 function CashAccounts({ data }: { data: DashboardData }) {
-  const { count, top } = data.money.cashAccounts;
+  const { count, top, total } = data.money.cashAccounts;
   return (
     <Panel
       title={`Kasa - Banka${count > CASH_ACCOUNT_LIST_SIZE ? ` (${count})` : ""}`}
@@ -562,6 +562,19 @@ function CashAccounts({ data }: { data: DashboardData }) {
               </span>
             </li>
           ))}
+          <li className="flex items-baseline justify-between gap-3 py-1.5 font-medium">
+            <span className="min-w-0 truncate">
+              {count > top.length ? `Toplam (${count} hesap)` : "Toplam"}
+            </span>
+            <span
+              className={cn(
+                "shrink-0 tabular-nums",
+                total?.startsWith("-") && "text-destructive",
+              )}
+            >
+              {total === null ? "—" : formatAmount(total)}
+            </span>
+          </li>
         </ul>
       )}
     </Panel>

@@ -231,30 +231,27 @@ function activeProjects() {
     );
 }
 
-/** Aktif Kasa - Banka accounts with their current Bakiye; the first few by name */
+/** Aktif Kasa - Banka accounts with their current Bakiye: the first few by name and the total */
 async function activeCashAccounts() {
   const accounts = await db
     .select({ id: cashAccountTable.id, name: cashAccountTable.name })
     .from(cashAccountTable)
     .where(eq(cashAccountTable.active, true));
-  const { count, top } = firstCashAccounts(accounts);
   const periods = await selectPeriodBalances(
     db,
-    top.map((account) => account.id),
+    accounts.map((account) => account.id),
   );
   const today = todayInIstanbul();
-  return {
-    count,
-    top: top.map((account) => ({
-      ...account,
-      // the Bakiye of the period today falls in
-      balance:
-        currentPeriodOf(
-          periods.filter((period) => period.cashAccountId === account.id),
-          today,
-        )?.balance ?? null,
-    })),
-  };
+  const withBalances = accounts.map((account) => ({
+    ...account,
+    // the Bakiye of the period today falls in
+    balance:
+      currentPeriodOf(
+        periods.filter((period) => period.cashAccountId === account.id),
+        today,
+      )?.balance ?? null,
+  }));
+  return firstCashAccounts(withBalances);
 }
 
 /**

@@ -71,7 +71,9 @@ describe("dashboard helpers", () => {
       "Akbank",
       "Vakıfbank",
     ];
-    const { count, top } = firstCashAccounts(names.map((name) => ({ name })));
+    const { count, top } = firstCashAccounts(
+      names.map((name) => ({ name, balance: null })),
+    );
     expect(count).toBe(7);
     expect(top.map((a) => a.name)).toEqual([
       "Akbank",
@@ -84,9 +86,27 @@ describe("dashboard helpers", () => {
   });
 
   it("returns every cash account when there are 5 or fewer", () => {
-    expect(firstCashAccounts([])).toEqual({ count: 0, top: [] });
+    expect(firstCashAccounts([])).toEqual({ count: 0, top: [], total: null });
     expect(
-      firstCashAccounts([{ name: "B" }, { name: "A" }]).top.map((a) => a.name),
+      firstCashAccounts([
+        { name: "B", balance: null },
+        { name: "A", balance: null },
+      ]).top.map((a) => a.name),
     ).toEqual(["A", "B"]);
+  });
+
+  it("totals every account's Bakiye, not only the listed ones", () => {
+    const { top, total } = firstCashAccounts([
+      ...["A", "B", "C", "D", "E"].map((name) => ({ name, balance: "0.10" })),
+      { name: "F", balance: "-1000.20" },
+      // an account with no current period adds nothing
+      { name: "G", balance: null },
+    ]);
+    expect(top).toHaveLength(5);
+    expect(total).toBe("-999.70");
+  });
+
+  it("has no total when no account has a Bakiye", () => {
+    expect(firstCashAccounts([{ name: "A", balance: null }]).total).toBeNull();
   });
 });

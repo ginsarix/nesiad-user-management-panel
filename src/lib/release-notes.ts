@@ -59,6 +59,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
         type: "changed",
         text: "Genel Bakış'taki Bu yıl tahsilatı olmayan aktif üyeler kutusu Bu yıl aidatı olmayan aktif üyeler oldu: artık yalnızca bu yıl Aidat türünde tahsilatı olmayan aktif üyeleri listeler.",
       },
+      {
+        type: "new",
+        text: "Genel Bakış'taki Kasa - Banka kutusunun altına tüm aktif hesapların güncel bakiyelerinin toplamını gösteren Toplam satırı eklendi.",
+      },
     ],
   },
   {
