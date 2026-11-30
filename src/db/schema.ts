@@ -142,6 +142,9 @@ export const cashAccountPeriodTable = pgTable(
       .notNull()
       .references(() => cashAccountTable.id, { onDelete: "cascade" }),
     startDate: date("start_date", { mode: "string" }).notNull(),
+    // Bitiş Tarihi, included; an account's periods never overlap (the API
+    // checks it), but may leave gaps
+    endDate: date("end_date", { mode: "string" }).notNull(),
     // Başlangıç Bakiyesi; may be below zero
     openingBalance: numeric("opening_balance", {
       precision: 12,

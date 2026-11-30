@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a7f16cb9-90e3-4110-9301-8b5bfbdc15fc",
+  "prevIds": [
+    "5a533a6f-0b14-4aa6-9785-46ae60614ee6"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "cash_account_period",
+        "end_date"
+      ],
+      "writes": [
+        "s|col|public.cash_account_period.end_date",
+        "n|col|public.cash_account_period.end_date",
+        "e|col|public.cash_account_period.end_date"
+      ],
+      "reads": [
+        "n|tbl|public.cash_account_period",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cash_account_period",
+        "name": "end_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

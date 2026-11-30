@@ -2,54 +2,70 @@ import { describe, expect, it } from "vitest";
 import {
   currentPeriodOf,
   defaultCarryPair,
+  defaultPeriodEnd,
   isCarryStale,
-  periodEndDate,
+  nextPeriodStart,
   periodIndexFor,
   periodRangeText,
   periodsAuditText,
 } from "./cash-account-periods";
 
 const P = [
-  { id: 1, startDate: "2025-01-01" },
-  { id: 2, startDate: "2026-01-01" },
-  { id: 3, startDate: "2027-01-01" },
+  { id: 1, startDate: "2025-01-01", endDate: "2025-12-31" },
+  { id: 2, startDate: "2026-03-01", endDate: "2026-12-31" },
+  { id: 3, startDate: "2027-01-01", endDate: "2027-12-31" },
 ];
 
 describe("periodIndexFor", () => {
-  it("finds the period a date falls in", () => {
+  it("finds the period whose range holds the date, bounds included", () => {
     expect(periodIndexFor(P, "2024-12-31")).toBe(-1);
+    expect(periodIndexFor(P, "2025-01-01")).toBe(0);
     expect(periodIndexFor(P, "2025-12-31")).toBe(0);
-    expect(periodIndexFor(P, "2026-01-01")).toBe(1);
-    expect(periodIndexFor(P, "2030-05-05")).toBe(2);
+    expect(periodIndexFor(P, "2026-12-31")).toBe(1);
+    expect(periodIndexFor(P, "2027-01-01")).toBe(2);
     expect(periodIndexFor([], "2026-01-01")).toBe(-1);
+  });
+
+  it("is -1 in a gap and after the last end", () => {
+    expect(periodIndexFor(P, "2026-01-15")).toBe(-1);
+    expect(periodIndexFor(P, "2028-01-01")).toBe(-1);
   });
 });
 
 describe("currentPeriodOf", () => {
-  it("is the latest period that has started", () => {
+  it("is the period today falls in", () => {
     expect(currentPeriodOf(P, "2026-11-25")?.id).toBe(2);
   });
 
-  it("is null when every period is in the future", () => {
+  it("is null before every period, in a gap and after the last", () => {
     expect(currentPeriodOf(P, "2024-06-01")).toBeNull();
+    expect(currentPeriodOf(P, "2026-02-01")).toBeNull();
+    expect(currentPeriodOf(P, "2028-02-01")).toBeNull();
     expect(currentPeriodOf([], "2024-06-01")).toBeNull();
   });
 });
 
-describe("periodEndDate", () => {
-  it("ends a period the day before the next one starts", () => {
-    expect(periodEndDate("2027-01-01")).toBe("2026-12-31");
-    expect(periodEndDate("2024-03-01")).toBe("2024-02-29");
-    expect(periodEndDate(null)).toBeNull();
+describe("defaultPeriodEnd", () => {
+  it("is a year after the start, minus a day", () => {
+    expect(defaultPeriodEnd("2026-01-01")).toBe("2026-12-31");
+    expect(defaultPeriodEnd("2026-03-15")).toBe("2027-03-14");
+    // as Postgres's + interval '1 year' does in the migration
+    expect(defaultPeriodEnd("2024-02-29")).toBe("2025-02-27");
+  });
+});
+
+describe("nextPeriodStart", () => {
+  it("is the day after the end", () => {
+    expect(nextPeriodStart("2025-12-31")).toBe("2026-01-01");
+    expect(nextPeriodStart("2024-02-28")).toBe("2024-02-29");
   });
 });
 
 describe("periodRangeText", () => {
-  it("writes the range, open-ended for the last period", () => {
-    expect(periodRangeText("2026-01-01", "2027-01-01")).toBe(
+  it("writes the range", () => {
+    expect(periodRangeText("2026-01-01", "2026-12-31")).toBe(
       "01.01.2026 – 31.12.2026",
     );
-    expect(periodRangeText("2027-01-01", null)).toBe("01.01.2027 –");
   });
 });
 
@@ -76,10 +92,20 @@ describe("periodsAuditText", () => {
   it("lists periods sorted by date", () => {
     expect(
       periodsAuditText([
-        { startDate: "2026-01-01", openingBalance: "-50.00" },
-        { startDate: "2025-01-01", openingBalance: "1250.50" },
+        {
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "-50.00",
+        },
+        {
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "1250.50",
+        },
       ]),
-    ).toBe("01.01.2025: 1.250,50 TL; 01.01.2026: -50,00 TL");
+    ).toBe(
+      "01.01.2025 – 31.12.2025: 1.250,50 TL; 01.01.2026 – 31.12.2026: -50,00 TL",
+    );
     expect(periodsAuditText([])).toBe("—");
   });
 });
