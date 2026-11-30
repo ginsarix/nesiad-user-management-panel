@@ -248,8 +248,12 @@ function parseStatus(value: string | null): StatusFilter {
 function matchesStatus(member: MemberListItem, status: StatusFilter) {
   const hasCompany = member.company;
   return (
+    // Tüm üyeler: everyone, with or without a company
     status === "all" ||
+    // Firmasız üyeler: only members without a company, whatever their status
     (status === "no-company" && !hasCompany) ||
+    // Aktif / Pasif / Adaylar / Reddedilenler: that status, and only members
+    // with a company (members without one are listed only by the two above)
     (member.status === status && hasCompany)
   );
 }
