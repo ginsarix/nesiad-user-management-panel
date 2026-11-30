@@ -55,6 +55,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
     date: "2026-11-30",
     entries: [
       {
+        type: "new",
+        text: "Üyeler tablosuna Kıdem'den önce Aidat sütunu eklendi: Aidat türündeki tahakkuk ile tahsilat eşitse yeşil Ödendi, kalan borç kırmızı, fazla ödeme eksi tutar olarak görünür.",
+      },
+      {
         type: "fixed",
         text: "Geniş tablolarda sağa kaydırınca sayfa başlığı ve tablo başlığı artık yan menünün üstüne binmiyor; tablo kendi kutusunda kayar.",
       },

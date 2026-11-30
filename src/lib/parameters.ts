@@ -44,3 +44,9 @@ export function parameterUsageNouns(kind: ParameterKind) {
   }
   return { locative: "ödemede", genitivePlural: "ödemelerin", field };
 }
+
+/**
+ * The Tahsilat Türü the members list's Aidat column reads, by its name_key
+ * (Turkish lowercase name), so it follows the entry staff call "Aidat"
+ */
+export const AIDAT_NAME_KEY = "aidat";

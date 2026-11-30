@@ -36,6 +36,7 @@ import { getMembers, type MemberListItem } from "@/lib/fetches/member";
 import { getSectors, type Sector } from "@/lib/fetches/sector";
 import { rememberListSearch } from "@/lib/list-href";
 import type { MemberStatus } from "@/lib/member-status";
+import { formatAmount } from "@/lib/money";
 import { compareTr, foldTr } from "@/lib/turkish";
 import { CompanyLogo, SeniorityBadge } from "./_components/member-info";
 
@@ -61,6 +62,33 @@ const sortByValue: SortFn<typeof features, MemberListItem> = (
   const right = b.getValue<string | number>(columnId);
   return left < right ? -1 : left > right ? 1 : 0;
 };
+
+/**
+ * Aidat: "Ödendi" in green when tahakkuk and tahsilat match, what's still
+ * owed in red, and an overpayment (negative) in the normal text color
+ */
+function AidatBalance({ balance }: { balance: string | null }) {
+  if (balance === null) return orDash(null);
+  const amount = Number(balance);
+  if (amount === 0) {
+    return (
+      <span className="font-medium text-emerald-600 dark:text-emerald-400">
+        Ödendi
+      </span>
+    );
+  }
+  return (
+    <span
+      className={
+        amount > 0
+          ? "font-medium text-destructive tabular-nums"
+          : "tabular-nums"
+      }
+    >
+      {formatAmount(balance)}
+    </span>
+  );
+}
 
 const helper = createColumnHelper<typeof features, MemberListItem>();
 
@@ -149,6 +177,19 @@ const columns = helper.columns([
     cell: (info) => formatDate(info.getValue()),
   }),
   helper.accessor(
+    (member) =>
+      member.aidatBalance === null ? undefined : Number(member.aidatBalance),
+    {
+      id: "aidat",
+      header: "Aidat",
+      sortFn: sortByValue,
+      sortUndefined: "last",
+      // largest debt first on the first click
+      sortDescFirst: true,
+      cell: ({ row }) => <AidatBalance balance={row.original.aidatBalance} />,
+    },
+  ),
+  helper.accessor(
     (member) => membershipYears(member.memberLoginDate) ?? undefined,
     {
       id: "seniority",
@@ -216,6 +257,7 @@ const ALL_COLUMNS = [
   "companyRole",
   "sector",
   "memberLoginDate",
+  "aidat",
   "seniority",
   "birthDate",
   "poPositiveCardNo",
@@ -265,6 +307,7 @@ const SORTABLE_COLUMNS = [
   "sector",
   "birthDate",
   "memberLoginDate",
+  "aidat",
   "seniority",
   "appliedAt",
 ];

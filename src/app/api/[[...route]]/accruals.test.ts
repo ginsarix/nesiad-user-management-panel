@@ -4,11 +4,16 @@ import { db } from "@/db";
 import {
   accrualTable,
   auditLogTable,
+  collectionTable,
   memberTable,
   parameterTable,
 } from "@/db/schema";
 import type { MemberStatus } from "@/lib/member-status";
-import type { ParameterKind } from "@/lib/parameters";
+import { AIDAT_NAME_KEY, type ParameterKind } from "@/lib/parameters";
+import {
+  deleteTestCashAccounts,
+  insertTestCashAccount,
+} from "@/test/cash-accounts";
 import { accrualsRoute } from "./accruals";
 import { membersRoute } from "./members";
 import { parametersRoute } from "./parameters";
@@ -20,6 +25,8 @@ let savedRows: (typeof accrualTable.$inferSelect)[] = [];
 let lastAuditId = 0;
 const memberIds: number[] = [];
 const parameterIds: number[] = [];
+const collectionIds: number[] = [];
+const cashAccountIds: number[] = [];
 const suffix = crypto.randomUUID().slice(0, 8);
 
 beforeAll(async () => {
@@ -45,6 +52,12 @@ afterAll(async () => {
         gt(auditLogTable.id, lastAuditId),
       ),
     );
+  if (collectionIds.length) {
+    await db
+      .delete(collectionTable)
+      .where(inArray(collectionTable.id, collectionIds));
+  }
+  await deleteTestCashAccounts(cashAccountIds);
   // after the list is restored: their rows are gone by then
   if (memberIds.length) {
     await db.delete(memberTable).where(inArray(memberTable.id, memberIds));
@@ -346,6 +359,85 @@ describe("records a tahakkuk row holds on to", () => {
     expect(((await del.json()) as { error: string }).error).toBe(
       "Bu kayıt 1 tahsilat veya tahakkuk kaydında kullanılıyor, silinemez.",
     );
+
+    // empty the list so afterAll can delete the test records
+    await putAccruals([], (await getAccruals()).version);
+  });
+});
+
+describe("the members list's Aidat", () => {
+  /** The real "Aidat" Tahsilat Türü, made (and removed afterwards) if missing */
+  async function aidatCategory() {
+    const [existing] = await db
+      .select({ id: parameterTable.id })
+      .from(parameterTable)
+      .where(
+        and(
+          eq(parameterTable.kind, "collection_category"),
+          eq(parameterTable.nameKey, AIDAT_NAME_KEY),
+        ),
+      );
+    if (existing) return existing.id;
+    const [created] = await db
+      .insert(parameterTable)
+      .values({ kind: "collection_category", name: "Aidat", nameKey: "aidat" })
+      .returning({ id: parameterTable.id });
+    parameterIds.push(created.id);
+    return created.id;
+  }
+
+  it("is the Aidat tahakkuk minus the Aidat tahsilatlar, null without either", async () => {
+    const aidat = await aidatCategory();
+    const other = await addParameter("Aidat Değil");
+    const cashAccountId = await insertTestCashAccount(
+      `__test__ Aidat Kasa ${suffix}`,
+      cashAccountIds,
+    );
+    const owes = await addMember("Borçlu");
+    const paid = await addMember("Ödedi");
+    const over = await addMember("Fazla Ödedi");
+    const otherOnly = await addMember("Başka Tür");
+    const nothing = await addMember("Hiçbiri");
+
+    const res = await putAccruals(
+      [
+        { memberId: owes.id, categoryId: aidat, amount: "1000.00" },
+        { memberId: paid.id, categoryId: aidat, amount: "600.00" },
+        { memberId: paid.id, categoryId: aidat, amount: "400.50" },
+        { memberId: over.id, categoryId: aidat, amount: "500.00" },
+        // another Tahakkuk Türü doesn't count
+        { memberId: owes.id, categoryId: other.id, amount: "99.00" },
+        { memberId: otherOnly.id, categoryId: other.id, amount: "300.00" },
+      ],
+      (await getAccruals()).version,
+    );
+    expect(res.status).toBe(200);
+
+    const collections = await db
+      .insert(collectionTable)
+      .values(
+        [
+          { memberId: owes.id, categoryId: aidat, amount: "400.00" },
+          { memberId: owes.id, categoryId: other.id, amount: "50.00" },
+          { memberId: paid.id, categoryId: aidat, amount: "1000.50" },
+          { memberId: over.id, categoryId: aidat, amount: "700.00" },
+          { memberId: otherOnly.id, categoryId: other.id, amount: "300.00" },
+        ].map((row) => ({ ...row, cashAccountId, date: "2026-01-15" })),
+      )
+      .returning({ id: collectionTable.id });
+    collectionIds.push(...collections.map((row) => row.id));
+
+    const members = (await (await membersRoute.request("/")).json()) as {
+      id: number;
+      aidatBalance: string | null;
+    }[];
+    const balanceOf = (id: number) =>
+      members.find((member) => member.id === id)?.aidatBalance;
+    expect(balanceOf(owes.id)).toBe("600.00");
+    expect(balanceOf(paid.id)).toBe("0.00");
+    expect(balanceOf(over.id)).toBe("-200.00");
+    expect(balanceOf(otherOnly.id)).toBeNull();
+    expect(balanceOf(nothing.id)).toBeNull();
 
     // empty the list so afterAll can delete the test records
     await putAccruals([], (await getAccruals()).version);

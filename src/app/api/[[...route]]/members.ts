@@ -37,6 +37,7 @@ import {
 import { isEstablished, type MemberStatus } from "@/lib/member-status";
 import { maskNationalId } from "@/lib/national-id";
 import { NOTICE_OUTCOME_LABELS } from "@/lib/notice-outcome";
+import { AIDAT_NAME_KEY } from "@/lib/parameters";
 import { netgsmClient } from "@/lib/sms/netgsm";
 import { compareTr } from "@/lib/turkish";
 import {
@@ -188,20 +189,67 @@ function companyMemberCounts() {
     .as("company_member_count");
 }
 
+/** The "Aidat" Tahsilat Türü (none when staff haven't made one) */
+const isAidat = and(
+  eq(parameterTable.kind, "collection_category"),
+  eq(parameterTable.nameKey, AIDAT_NAME_KEY),
+);
+
+/** Each member's Aidat tahakkuk total */
+function aidatAccrued() {
+  return db
+    .select({
+      memberId: accrualTable.memberId,
+      total: sql<string>`sum(${accrualTable.amount})`.as("accrued"),
+    })
+    .from(accrualTable)
+    .innerJoin(parameterTable, eq(accrualTable.categoryId, parameterTable.id))
+    .where(isAidat)
+    .groupBy(accrualTable.memberId)
+    .as("aidat_accrued");
+}
+
+/** Each member's Aidat tahsilat total */
+function aidatCollected() {
+  return db
+    .select({
+      memberId: collectionTable.memberId,
+      total: sql<string>`sum(${collectionTable.amount})`.as("collected"),
+    })
+    .from(collectionTable)
+    .innerJoin(
+      parameterTable,
+      eq(collectionTable.categoryId, parameterTable.id),
+    )
+    .where(isAidat)
+    .groupBy(collectionTable.memberId)
+    .as("aidat_collected");
+}
+
 /** Every member with their company's summary; no TC number or documents */
 async function listMembers() {
   const counts = companyMemberCounts();
+  const accrued = aidatAccrued();
+  const collected = aidatCollected();
   const rows = await db
     .select({
       ...listColumns,
       company: companySummaryColumns,
       sectorName: sectorTable.name,
       memberCount: counts.memberCount,
+      // Aidat: tahakkuk − tahsilat of the Aidat Tahsilat Türü ("-250.00"
+      // when they paid more); null when the member has neither
+      aidatBalance: sql<string | null>`case
+        when ${accrued.memberId} is null and ${collected.memberId} is null then null
+        else (coalesce(${accrued.total}, 0) - coalesce(${collected.total}, 0))::numeric(14,2)::text
+      end`,
     })
     .from(memberTable)
     .leftJoin(companyTable, eq(memberTable.companyId, companyTable.id))
     .leftJoin(sectorTable, eq(companyTable.sectorId, sectorTable.id))
-    .leftJoin(counts, eq(counts.companyId, companyTable.id));
+    .leftJoin(counts, eq(counts.companyId, companyTable.id))
+    .leftJoin(accrued, eq(accrued.memberId, memberTable.id))
+    .leftJoin(collected, eq(collected.memberId, memberTable.id));
 
   return rows.map(({ company, sectorName, memberCount, ...member }) => ({
     ...member,
