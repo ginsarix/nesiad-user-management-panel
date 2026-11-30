@@ -28,7 +28,11 @@ import { NOTICE_OUTCOME_LABELS } from "@/lib/notice-outcome";
 import { projectLabel } from "@/lib/projects";
 import { netgsmClient } from "@/lib/sms/netgsm";
 import { collectionSchema } from "@/lib/zod-schemas/collection";
-import { usableCashAccount } from "./cash-account-queries";
+import {
+  dateFitsPeriods,
+  OUTSIDE_PERIODS_ERROR,
+  usableCashAccount,
+} from "./cash-account-queries";
 import {
   type CollectionRow,
   selectCollection,
@@ -150,6 +154,11 @@ async function resolveReferences(
   );
   if ("error" in cashAccount) {
     throw new CollectionInputError(cashAccount.error, "cashAccountId");
+  }
+  if (
+    !(await dateFitsPeriods(tx, values.cashAccountId, values.date, existing))
+  ) {
+    throw new CollectionInputError(OUTSIDE_PERIODS_ERROR, "date");
   }
 
   let project: { id: number; name: string; number: string } | null = null;

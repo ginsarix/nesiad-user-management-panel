@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { Executor } from "@/db";
 import {
   cashAccountPeriodTable,
@@ -179,4 +179,36 @@ export async function usableCashAccount(
     return { error: "Seçilen Kasa - Banka aktif değil" };
   }
   return { name: account.name };
+}
+
+export const OUTSIDE_PERIODS_ERROR =
+  "Bu tarih seçilen Kasa - Banka'nın hiçbir dönemine girmiyor";
+
+/**
+ * Whether a tahsilat or ödeme may be saved with this account and date: the
+ * date must be in one of the account's periods, unless the record already
+ * has both (`existing`, when editing), so a record left outside by older
+ * rules can still be corrected
+ */
+export async function dateFitsPeriods(
+  executor: Executor,
+  cashAccountId: number,
+  date: string,
+  existing: { cashAccountId: number; date: string } | null,
+): Promise<boolean> {
+  if (existing?.cashAccountId === cashAccountId && existing.date === date) {
+    return true;
+  }
+  const [row] = await executor
+    .select({ id: cashAccountPeriodTable.id })
+    .from(cashAccountPeriodTable)
+    .where(
+      and(
+        eq(cashAccountPeriodTable.cashAccountId, cashAccountId),
+        lte(cashAccountPeriodTable.startDate, date),
+        gte(cashAccountPeriodTable.endDate, date),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }

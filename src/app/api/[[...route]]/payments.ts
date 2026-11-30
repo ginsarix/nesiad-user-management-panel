@@ -16,7 +16,11 @@ import { isoToDisplay } from "@/lib/dates";
 import { formatAmount, sumAmounts } from "@/lib/money";
 import { parsePaymentFilters } from "@/lib/payment-filters";
 import { paymentSchema } from "@/lib/zod-schemas/payment";
-import { usableCashAccount } from "./cash-account-queries";
+import {
+  dateFitsPeriods,
+  OUTSIDE_PERIODS_ERROR,
+  usableCashAccount,
+} from "./cash-account-queries";
 import { type AppEnv, actorOf } from "./env";
 import { amountCell, dateCell, header, xlsxResponse } from "./excel";
 import {
@@ -107,6 +111,11 @@ async function resolveReferences(
   );
   if ("error" in cashAccount) {
     throw new PaymentReferenceError(cashAccount.error, "cashAccountId");
+  }
+  if (
+    !(await dateFitsPeriods(tx, values.cashAccountId, values.date, existing))
+  ) {
+    throw new PaymentReferenceError(OUTSIDE_PERIODS_ERROR, "date");
   }
 
   return {

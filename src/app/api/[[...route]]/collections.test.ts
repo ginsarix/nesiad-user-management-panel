@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import {
   auditLogTable,
+  cashAccountPeriodTable,
   cashAccountTable,
   collectionTable,
   memberTable,
@@ -708,5 +709,78 @@ describe("notices for a new tahsilat", () => {
     await patch(body.id, { amount: "7.00" });
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(await noticeEntries(body.id)).toHaveLength(1);
+  });
+});
+
+describe("dates outside the Kasa - Banka's periods", () => {
+  const OUTSIDE = {
+    error: "Bu tarih seçilen Kasa - Banka'nın hiçbir dönemine girmiyor",
+    field: "date",
+  };
+  let halfYear: number;
+
+  beforeAll(async () => {
+    halfYear = await insertTestCashAccount(
+      `__test__ Yarım Yıl ${suffix}`,
+      cashAccountIds,
+      { startDate: "2025-01-01", endDate: "2025-06-30" },
+    );
+  });
+
+  it("accepts the period's first and last day, refuses the days around it", async () => {
+    for (const date of ["2025-01-01", "2025-06-30"]) {
+      const { res } = await create({ cashAccountId: halfYear, date });
+      expect(res.status).toBe(201);
+    }
+    for (const date of ["2024-12-31", "2025-07-01"]) {
+      const { res, body } = await create({ cashAccountId: halfYear, date });
+      expect(res.status).toBe(400);
+      expect(body).toEqual(OUTSIDE);
+    }
+  });
+
+  it("refuses an edit that moves the date or the account outside", async () => {
+    const { body } = await create({
+      cashAccountId: halfYear,
+      date: "2025-03-01",
+    });
+    const moved = await patch(body.id, {
+      cashAccountId: halfYear,
+      date: "2025-08-01",
+    });
+    expect(moved.status).toBe(400);
+    expect(await moved.json()).toEqual(OUTSIDE);
+
+    const { body: other } = await create({ date: "2025-08-01" });
+    const switched = await patch(other.id, {
+      cashAccountId: halfYear,
+      date: "2025-08-01",
+    });
+    expect(switched.status).toBe(400);
+    expect(await switched.json()).toEqual(OUTSIDE);
+  });
+
+  it("still saves a record already outside while its date and account stay", async () => {
+    const { body } = await create({
+      cashAccountId: halfYear,
+      date: "2025-06-15",
+    });
+    await db
+      .update(cashAccountPeriodTable)
+      .set({ endDate: "2025-05-31" })
+      .where(eq(cashAccountPeriodTable.cashAccountId, halfYear));
+    try {
+      const res = await patch(body.id, {
+        cashAccountId: halfYear,
+        date: "2025-06-15",
+        amount: "7.00",
+      });
+      expect(res.status).toBe(200);
+    } finally {
+      await db
+        .update(cashAccountPeriodTable)
+        .set({ endDate: "2025-06-30" })
+        .where(eq(cashAccountPeriodTable.cashAccountId, halfYear));
+    }
   });
 });
