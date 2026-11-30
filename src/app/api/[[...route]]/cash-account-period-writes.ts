@@ -23,6 +23,7 @@ export async function replacePeriods(
   periods: readonly {
     id?: number;
     startDate: string;
+    endDate: string;
     openingBalance: string;
   }[],
 ): Promise<{ before: string; after: string } | "unknown period"> {
@@ -58,17 +59,25 @@ export async function replacePeriods(
       await tx.insert(cashAccountPeriodTable).values({
         cashAccountId,
         startDate: period.startDate,
+        endDate: period.endDate,
         openingBalance: period.openingBalance,
       });
       continue;
     }
     const handTyped =
       toKurus(saved.openingBalance) !== toKurus(period.openingBalance);
-    if (!handTyped && saved.startDate === period.startDate) continue;
+    if (
+      !handTyped &&
+      saved.startDate === period.startDate &&
+      saved.endDate === period.endDate
+    ) {
+      continue;
+    }
     await tx
       .update(cashAccountPeriodTable)
       .set({
         startDate: period.startDate,
+        endDate: period.endDate,
         openingBalance: period.openingBalance,
         ...(handTyped && NO_LINK),
       })

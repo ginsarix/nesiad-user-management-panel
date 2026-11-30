@@ -123,10 +123,14 @@ async function addCollection(
   return row.id;
 }
 
-type PeriodInput = { startDate: string; openingBalance: string };
+type PeriodInput = {
+  startDate: string;
+  endDate: string;
+  openingBalance: string;
+};
 
 const ONE_PERIOD: PeriodInput[] = [
-  { startDate: "2026-01-01", openingBalance: "0.00" },
+  { startDate: "2026-01-01", endDate: "2026-12-31", openingBalance: "0.00" },
 ];
 
 async function create(values: Record<string, unknown>) {
@@ -142,7 +146,7 @@ async function create(values: Record<string, unknown>) {
 type Period = {
   id: number;
   startDate: string;
-  endDate: string | null;
+  endDate: string;
   openingBalance: string;
   collected: string;
   paid: string;
@@ -162,7 +166,6 @@ type Account = {
   currentPeriodId: number | null;
   periods: Period[];
   outside: {
-    before: string | null;
     collectionCount: number;
     paymentCount: number;
   };
@@ -174,7 +177,12 @@ type ListItem = {
   currentPeriodStart: string | null;
   paymentCount: number;
   collectionCount: number;
-  periods: { id: number; startDate: string; balance: string }[];
+  periods: {
+    id: number;
+    startDate: string;
+    endDate: string;
+    balance: string;
+  }[];
 };
 
 async function get(id: number) {
@@ -209,8 +217,16 @@ describe("POST /api/cash-accounts", () => {
     const { res, body } = await create({
       name: ` __test__ Merkez Kasa ${suffix} `,
       periods: [
-        { startDate: "2026-01-01", openingBalance: "-50.00" },
-        { startDate: "2025-01-01", openingBalance: "1250.50" },
+        {
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "-50.00",
+        },
+        {
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "1250.50",
+        },
       ],
     });
     expect(res.status).toBe(201);
@@ -237,7 +253,8 @@ describe("POST /api/cash-accounts", () => {
       { label: "Durum", value: "Aktif" },
       {
         label: "Dönemler",
-        value: "01.01.2025: 1.250,50 TL; 01.01.2026: -50,00 TL",
+        value:
+          "01.01.2025 – 31.12.2025: 1.250,50 TL; 01.01.2026 – 31.12.2026: -50,00 TL",
       },
     ]);
   });
@@ -255,8 +272,16 @@ describe("POST /api/cash-accounts", () => {
     const { res, body } = await create({
       name: `__test__ Çift ${suffix}`,
       periods: [
-        { startDate: "2026-01-01", openingBalance: "0.00" },
-        { startDate: "2026-01-01", openingBalance: "5.00" },
+        {
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "0.00",
+        },
+        {
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "5.00",
+        },
       ],
     });
     expect(res.status).toBe(400);
@@ -266,7 +291,13 @@ describe("POST /api/cash-accounts", () => {
   it("allows a period starting in the future", async () => {
     const { res } = await create({
       name: `__test__ Gelecek ${suffix}`,
-      periods: [{ startDate: "2999-01-01", openingBalance: "0.00" }],
+      periods: [
+        {
+          startDate: "2999-01-01",
+          endDate: "2999-12-31",
+          openingBalance: "0.00",
+        },
+      ],
     });
     expect(res.status).toBe(201);
   });
@@ -274,7 +305,13 @@ describe("POST /api/cash-accounts", () => {
   it("refuses a malformed opening balance", async () => {
     const { res, body } = await create({
       name: `__test__ Bozuk ${suffix}`,
-      periods: [{ startDate: "2026-01-01", openingBalance: "1.250,00" }],
+      periods: [
+        {
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "1.250,00",
+        },
+      ],
     });
     expect(res.status).toBe(400);
     expect(body.error).toBe("Geçerli bir tutar girin");
@@ -303,7 +340,13 @@ describe("Bakiye", () => {
   it("adds tahsilatlar and subtracts ödemeler, several of each", async () => {
     const { body } = await create({
       name: `__test__ Ziraat ${suffix}`,
-      periods: [{ startDate: "2026-01-01", openingBalance: "1000.00" }],
+      periods: [
+        {
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "1000.00",
+        },
+      ],
     });
     await addCollection(body.id, "200.00");
     await addCollection(body.id, "300.50");
@@ -337,8 +380,16 @@ describe("Bakiye", () => {
     const { body } = await create({
       name: `__test__ Dönemli ${suffix}`,
       periods: [
-        { startDate: "2025-01-01", openingBalance: "100.00" },
-        { startDate: "2026-01-01", openingBalance: "1000.00" },
+        {
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "100.00",
+        },
+        {
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "1000.00",
+        },
       ],
     });
     await addCollection(body.id, "50.00", "2025-12-31");
@@ -357,7 +408,7 @@ describe("Bakiye", () => {
     });
     expect(second).toMatchObject({
       startDate: "2026-01-01",
-      endDate: null,
+      endDate: "2026-12-31",
       collected: "30.00",
       paid: "10.00",
       balance: "1020.00",
@@ -365,7 +416,6 @@ describe("Bakiye", () => {
     expect(account.balance).toBe("1020.00");
     expect(account.currentPeriodId).toBe(second.id);
     expect(account.outside).toEqual({
-      before: "2025-01-01",
       collectionCount: 1,
       paymentCount: 0,
     });
@@ -376,17 +426,82 @@ describe("Bakiye", () => {
       currentPeriodStart: "2026-01-01",
     });
     expect(item?.periods).toEqual([
-      { id: first.id, startDate: "2025-01-01", balance: "150.00" },
-      { id: second.id, startDate: "2026-01-01", balance: "1020.00" },
+      {
+        id: first.id,
+        startDate: "2025-01-01",
+        endDate: "2025-12-31",
+        balance: "150.00",
+      },
+      {
+        id: second.id,
+        startDate: "2026-01-01",
+        endDate: "2026-12-31",
+        balance: "1020.00",
+      },
     ]);
+  });
+
+  it("counts records on a period's first and last day, not in gaps or after the end", async () => {
+    const { body } = await create({
+      name: `__test__ Aralıklı ${suffix}`,
+      periods: [
+        {
+          startDate: "2025-01-01",
+          endDate: "2025-06-30",
+          openingBalance: "0.00",
+        },
+        {
+          startDate: "2025-09-01",
+          endDate: "2025-12-31",
+          openingBalance: "0.00",
+        },
+      ],
+    });
+    await addCollection(body.id, "1.00", "2025-01-01");
+    await addCollection(body.id, "2.00", "2025-06-30");
+    await addCollection(body.id, "4.00", "2025-07-15"); // gap
+    await addPayment(body.id, "8.00", "2025-12-31");
+    await addPayment(body.id, "16.00", "2026-01-01"); // after the last end
+
+    const { body: account } = await get(body.id);
+    expect(account.periods.map((p) => p.balance)).toEqual(["3.00", "-8.00"]);
+    expect(account.outside).toEqual({ collectionCount: 1, paymentCount: 1 });
+  });
+
+  it("has no current Bakiye once every period has ended", async () => {
+    const { body } = await create({
+      name: `__test__ Bitmiş ${suffix}`,
+      periods: [
+        {
+          startDate: "2020-01-01",
+          endDate: "2020-12-31",
+          openingBalance: "5.00",
+        },
+      ],
+    });
+    const { body: account } = await get(body.id);
+    expect(account.balance).toBeNull();
+    expect(account.currentPeriodId).toBeNull();
+    expect(await listItem(body.id)).toMatchObject({
+      balance: null,
+      currentPeriodStart: null,
+    });
   });
 
   it("moves a record between periods with its date", async () => {
     const { body } = await create({
       name: `__test__ Taşınan ${suffix}`,
       periods: [
-        { startDate: "2025-01-01", openingBalance: "100.00" },
-        { startDate: "2026-01-01", openingBalance: "1000.00" },
+        {
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "100.00",
+        },
+        {
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "1000.00",
+        },
       ],
     });
     const id = await addCollection(body.id, "50.00", "2025-12-31");
@@ -406,7 +521,13 @@ describe("Bakiye", () => {
   it("has no current Bakiye while every period is in the future", async () => {
     const { body } = await create({
       name: `__test__ Başlamamış ${suffix}`,
-      periods: [{ startDate: "2999-01-01", openingBalance: "5.00" }],
+      periods: [
+        {
+          startDate: "2999-01-01",
+          endDate: "2999-12-31",
+          openingBalance: "5.00",
+        },
+      ],
     });
     const { body: account } = await get(body.id);
     expect(account.balance).toBeNull();
@@ -432,7 +553,8 @@ describe("Bakiye", () => {
       balance: null,
       currentPeriodId: null,
       periods: [],
-      outside: { before: null, collectionCount: 0, paymentCount: 0 },
+      // with no periods, every record is outside
+      outside: { collectionCount: 1, paymentCount: 0 },
     });
     expect((await listItem(row.id))?.balance).toBeNull();
   });
@@ -481,8 +603,16 @@ describe("PATCH /api/cash-accounts/:id periods", () => {
     const { body } = await create({
       name: `${name} ${suffix}`,
       periods: [
-        { startDate: "2025-01-01", openingBalance: "100.00" },
-        { startDate: "2026-01-01", openingBalance: "0.00" },
+        {
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "100.00",
+        },
+        {
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "0.00",
+        },
       ],
     });
     const [a, b] = (await get(body.id)).body.periods;
@@ -516,8 +646,17 @@ describe("PATCH /api/cash-accounts/:id periods", () => {
       name,
       active: true,
       periods: [
-        { id: a.id, startDate: "2025-01-01", openingBalance: "200.00" },
-        { startDate: "2027-01-01", openingBalance: "5.00" },
+        {
+          id: a.id,
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "200.00",
+        },
+        {
+          startDate: "2027-01-01",
+          endDate: "2027-12-31",
+          openingBalance: "5.00",
+        },
       ],
     });
     expect(res.status).toBe(200);
@@ -531,8 +670,8 @@ describe("PATCH /api/cash-accounts/:id periods", () => {
     expect((await latestAudit(id, "update")).changes).toEqual([
       {
         label: "Dönemler",
-        from: "01.01.2025: 100,00 TL; 01.01.2026: 0,00 TL",
-        to: "01.01.2025: 200,00 TL; 01.01.2027: 5,00 TL",
+        from: "01.01.2025 – 31.12.2025: 100,00 TL; 01.01.2026 – 31.12.2026: 0,00 TL",
+        to: "01.01.2025 – 31.12.2025: 200,00 TL; 01.01.2027 – 31.12.2027: 5,00 TL",
       },
     ]);
   });
@@ -543,8 +682,18 @@ describe("PATCH /api/cash-accounts/:id periods", () => {
       name,
       active: true,
       periods: [
-        { id: a.id, startDate: "2026-01-01", openingBalance: "100.00" },
-        { id: b.id, startDate: "2025-01-01", openingBalance: "0.00" },
+        {
+          id: a.id,
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "100.00",
+        },
+        {
+          id: b.id,
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "0.00",
+        },
       ],
     });
     expect(res.status).toBe(200);
@@ -562,8 +711,18 @@ describe("PATCH /api/cash-accounts/:id periods", () => {
       name,
       active: true,
       periods: [
-        { id: a.id, startDate: "2025-01-01", openingBalance: "1.00" },
-        { id: other.b.id, startDate: "2026-01-01", openingBalance: "1.00" },
+        {
+          id: a.id,
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "1.00",
+        },
+        {
+          id: other.b.id,
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "1.00",
+        },
       ],
     });
     expect(res.status).toBe(409);
@@ -579,8 +738,18 @@ describe("PATCH /api/cash-accounts/:id periods", () => {
     const { id, name, a, b } = await twoPeriods("__test__ Elle");
     await linkPeriods(b.id, a.id, "100.00");
     const periods = (bBalance: string) => [
-      { id: a.id, startDate: "2025-01-01", openingBalance: "100.00" },
-      { id: b.id, startDate: "2026-01-01", openingBalance: bBalance },
+      {
+        id: a.id,
+        startDate: "2025-01-01",
+        endDate: "2025-12-31",
+        openingBalance: "100.00",
+      },
+      {
+        id: b.id,
+        startDate: "2026-01-01",
+        endDate: "2026-12-31",
+        openingBalance: bBalance,
+      },
     ];
 
     await patch(id, { name, active: true, periods: periods("0.00") });
@@ -603,8 +772,18 @@ describe("PATCH /api/cash-accounts/:id periods", () => {
       name,
       active: true,
       periods: [
-        { id: a.id, startDate: "2025-01-01", openingBalance: "100.00" },
-        { id: b.id, startDate: "2024-01-01", openingBalance: "0.00" },
+        {
+          id: a.id,
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "100.00",
+        },
+        {
+          id: b.id,
+          startDate: "2024-01-01",
+          endDate: "2024-12-31",
+          openingBalance: "0.00",
+        },
       ],
     });
     const moved = (await get(id)).body.periods.find((p) => p.id === b.id);
@@ -620,7 +799,14 @@ describe("PATCH /api/cash-accounts/:id periods", () => {
     await patch(id, {
       name,
       active: true,
-      periods: [{ id: b.id, startDate: "2026-01-01", openingBalance: "0.00" }],
+      periods: [
+        {
+          id: b.id,
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "0.00",
+        },
+      ],
     });
     expect((await get(id)).body.periods).toEqual([
       expect.objectContaining({
@@ -637,8 +823,18 @@ describe("PATCH /api/cash-accounts/:id periods", () => {
       name,
       active: true,
       periods: [
-        { id: a.id, startDate: "2025-01-01", openingBalance: "100.00" },
-        { id: b.id, startDate: "2026-01-01", openingBalance: "0.00" },
+        {
+          id: a.id,
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "100.00",
+        },
+        {
+          id: b.id,
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "0.00",
+        },
       ],
     });
     expect(await latestAudit(id, "update")).toBeUndefined();
@@ -660,8 +856,12 @@ describe("POST /api/cash-accounts/:id/carry-over", () => {
   }
 
   const YEARS: PeriodInput[] = [
-    { startDate: "2025-01-01", openingBalance: "100.00" },
-    { startDate: "2026-01-01", openingBalance: "0.00" },
+    {
+      startDate: "2025-01-01",
+      endDate: "2025-12-31",
+      openingBalance: "100.00",
+    },
+    { startDate: "2026-01-01", endDate: "2026-12-31", openingBalance: "0.00" },
   ];
 
   it("carries the source's Bakiye into the destination", async () => {
@@ -741,8 +941,16 @@ describe("POST /api/cash-accounts/:id/carry-over", () => {
 
   it("carries into a future period", async () => {
     const { id, periods } = await account("__test__ İleri", [
-      { startDate: "2026-01-01", openingBalance: "7.00" },
-      { startDate: "2999-01-01", openingBalance: "0.00" },
+      {
+        startDate: "2026-01-01",
+        endDate: "2026-12-31",
+        openingBalance: "7.00",
+      },
+      {
+        startDate: "2999-01-01",
+        endDate: "2999-12-31",
+        openingBalance: "0.00",
+      },
     ]);
     expect((await carry(id, periods[0].id, periods[1].id)).status).toBe(200);
     expect((await get(id)).body.periods[1].openingBalance).toBe("7.00");
@@ -753,7 +961,13 @@ describe("DELETE /api/cash-accounts/:id", () => {
   it("deletes an unused account and records it with its periods", async () => {
     const { body } = await create({
       name: `__test__ Silinecek ${suffix}`,
-      periods: [{ startDate: "2026-01-01", openingBalance: "10.00" }],
+      periods: [
+        {
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "10.00",
+        },
+      ],
     });
     const res = await cashAccountsRoute.request(`/${body.id}`, {
       method: "DELETE",
@@ -765,7 +979,7 @@ describe("DELETE /api/cash-accounts/:id", () => {
     const audit = await latestAudit(body.id, "delete");
     expect(audit.details).toContainEqual({
       label: "Dönemler",
-      value: "01.01.2026: 10,00 TL",
+      value: "01.01.2026 – 31.12.2026: 10,00 TL",
     });
   });
 

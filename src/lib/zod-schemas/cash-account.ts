@@ -48,6 +48,7 @@ function refineDistinctStarts(
 export const cashAccountPeriodApiSchema = z.object({
   id: z.number().int().positive().optional(),
   startDate: anyDate(parseIsoDate),
+  endDate: anyDate(parseIsoDate),
   openingBalance: z
     .string({ error: INVALID_AMOUNT })
     .regex(SIGNED_AMOUNT_PATTERN, INVALID_AMOUNT),

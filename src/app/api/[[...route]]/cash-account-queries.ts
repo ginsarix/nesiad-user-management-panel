@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Executor } from "@/db";
 import {
   cashAccountPeriodTable,
@@ -13,8 +13,8 @@ export type PeriodBalanceRow = {
   cashAccountId: number;
   /** yyyy-MM-dd */
   startDate: string;
-  /** the next period's start; null for the last one */
-  nextStartDate: string | null;
+  /** yyyy-MM-dd, included */
+  endDate: string;
   openingBalance: string;
   collected: string;
   paid: string;
@@ -41,19 +41,11 @@ export async function selectPeriodBalances(
   // inside the date range of period p
   const inPeriod = (table: typeof collectionTable | typeof paymentTable) =>
     sql`${table.cashAccountId} = p.cash_account_id
-      and ${table.date} >= p.start_date
-      and (p.next_start_date is null or ${table.date} < p.next_start_date)`;
+      and ${table.date} between p.start_date and p.end_date`;
 
   const { rows } = await executor.execute<PeriodBalanceRow>(sql`
     with p as (
-      select
-        ${cashAccountPeriodTable}.*,
-        lead(${cashAccountPeriodTable.startDate}) over (
-          partition by ${cashAccountPeriodTable.cashAccountId}
-          order by ${cashAccountPeriodTable.startDate}
-        ) as next_start_date
-      from ${cashAccountPeriodTable}
-      ${where}
+      select ${cashAccountPeriodTable}.* from ${cashAccountPeriodTable} ${where}
     ), sums as (
       select
         p.*,
@@ -65,7 +57,7 @@ export async function selectPeriodBalances(
       id,
       cash_account_id as "cashAccountId",
       start_date::text as "startDate",
-      next_start_date::text as "nextStartDate",
+      end_date::text as "endDate",
       opening_balance::text as "openingBalance",
       collected::numeric(14,2)::text as collected,
       paid::numeric(14,2)::text as paid,
@@ -78,45 +70,72 @@ export async function selectPeriodBalances(
   return rows;
 }
 
+/** A tahsilat's or ödeme's date is in none of its account's periods */
+function outsidePeriods(table: typeof collectionTable | typeof paymentTable) {
+  return sql`not exists (
+    select 1 from ${cashAccountPeriodTable}
+    where ${cashAccountPeriodTable.cashAccountId} = ${table.cashAccountId}
+      and ${table.date} between ${cashAccountPeriodTable.startDate} and ${cashAccountPeriodTable.endDate}
+  )`;
+}
+
 /**
- * Tahsilatlar and ödemeler dated before the account's first period: they
- * count in no Bakiye. `before` is that first start date (null without
- * periods, when nothing is counted).
+ * Tahsilatlar and ödemeler of the account dated in none of its periods
+ * (before the first, in a gap, after the last; all of them without
+ * periods): they count in no Bakiye
  */
 export async function selectOutsidePeriods(
   executor: Executor,
   accountId: number,
-): Promise<{
-  before: string | null;
-  collectionCount: number;
-  paymentCount: number;
-}> {
-  const [first] = await executor
-    .select({ startDate: cashAccountPeriodTable.startDate })
-    .from(cashAccountPeriodTable)
-    .where(eq(cashAccountPeriodTable.cashAccountId, accountId))
-    .orderBy(cashAccountPeriodTable.startDate)
-    .limit(1);
-  if (!first) return { before: null, collectionCount: 0, paymentCount: 0 };
-
+): Promise<{ collectionCount: number; paymentCount: number }> {
+  // one at a time: inside a transaction they share one connection
   const collectionCount = await executor.$count(
     collectionTable,
     and(
       eq(collectionTable.cashAccountId, accountId),
-      lt(collectionTable.date, first.startDate),
+      outsidePeriods(collectionTable),
     ),
   );
   const paymentCount = await executor.$count(
     paymentTable,
     and(
       eq(paymentTable.cashAccountId, accountId),
-      lt(paymentTable.date, first.startDate),
+      outsidePeriods(paymentTable),
     ),
   );
-  return { before: first.startDate, collectionCount, paymentCount };
+  return { collectionCount, paymentCount };
 }
 
-/** The account's periods' start date and Başlangıç Bakiyesi, by date */
+/** Ids of the account's tahsilatlar and ödemeler dated in none of its periods */
+export async function selectOutsideRecordIds(
+  executor: Executor,
+  accountId: number,
+): Promise<{ collections: number[]; payments: number[] }> {
+  const collections = await executor
+    .select({ id: collectionTable.id })
+    .from(collectionTable)
+    .where(
+      and(
+        eq(collectionTable.cashAccountId, accountId),
+        outsidePeriods(collectionTable),
+      ),
+    );
+  const payments = await executor
+    .select({ id: paymentTable.id })
+    .from(paymentTable)
+    .where(
+      and(
+        eq(paymentTable.cashAccountId, accountId),
+        outsidePeriods(paymentTable),
+      ),
+    );
+  return {
+    collections: collections.map((row) => row.id),
+    payments: payments.map((row) => row.id),
+  };
+}
+
+/** The account's periods' dates and Başlangıç Bakiyesi, by date */
 export async function selectPeriodsForAudit(
   executor: Executor,
   accountIds: readonly number[],
@@ -126,6 +145,7 @@ export async function selectPeriodsForAudit(
     .select({
       cashAccountId: cashAccountPeriodTable.cashAccountId,
       startDate: cashAccountPeriodTable.startDate,
+      endDate: cashAccountPeriodTable.endDate,
       openingBalance: cashAccountPeriodTable.openingBalance,
     })
     .from(cashAccountPeriodTable)

@@ -16,11 +16,7 @@ import {
   diffFields,
   formatAudit,
 } from "@/lib/audit-diff";
-import {
-  currentPeriodOf,
-  periodEndDate,
-  periodsAuditText,
-} from "@/lib/cash-account-periods";
+import { currentPeriodOf, periodsAuditText } from "@/lib/cash-account-periods";
 import { isoToDisplay, todayInIstanbul } from "@/lib/dates";
 import { formatAmountText } from "@/lib/money";
 import { compareTr } from "@/lib/turkish";
@@ -79,7 +75,11 @@ function withNameKey(values: { name: string; active: boolean }) {
 /** Create/delete audit details: the fields plus the periods */
 function describeAccount(
   account: { name: string; active: boolean },
-  periods: readonly { startDate: string; openingBalance: string }[],
+  periods: readonly {
+    startDate: string;
+    endDate: string;
+    openingBalance: string;
+  }[],
 ) {
   return [
     ...describeFields(cashAccountAuditSpec, account),
@@ -134,9 +134,10 @@ export const cashAccountsRoute = new Hono<AppEnv>()
         // the Bakiye of the period today falls in
         balance: current?.balance ?? null,
         currentPeriodStart: current?.startDate ?? null,
-        periods: own.map(({ id, startDate, balance }) => ({
+        periods: own.map(({ id, startDate, endDate, balance }) => ({
           id,
           startDate,
+          endDate,
           balance,
         })),
       };
@@ -159,7 +160,6 @@ export const cashAccountsRoute = new Hono<AppEnv>()
       const balanceOf = new Map(rows.map((row) => [row.id, row.balance]));
       const periods = rows.map(({ cashAccountId: _, ...period }) => ({
         ...period,
-        endDate: periodEndDate(period.nextStartDate),
         // the devir source's Bakiye now, to tell a stale devir
         sourceBalance:
           period.carriedFromPeriodId === null
@@ -190,7 +190,11 @@ export const cashAccountsRoute = new Hono<AppEnv>()
             .values(withNameKey(values))
             .returning();
           const periods = values.periods.map(
-            ({ startDate, openingBalance }) => ({ startDate, openingBalance }),
+            ({ startDate, endDate, openingBalance }) => ({
+              startDate,
+              endDate,
+              openingBalance,
+            }),
           );
           await tx.insert(cashAccountPeriodTable).values(
             periods.map((period) => ({
