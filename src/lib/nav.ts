@@ -90,7 +90,6 @@ export const navGroups: NavGroup[] = [
           icon: ORGANIZATION_ICONS[organization],
         })),
       },
-      { title: "SMS", href: "/sms", icon: MessageSquareText },
       {
         // a separate, undecided feature; not the Tahsilatlar page
         title: "Otomatik Tahsilatlar",
@@ -101,8 +100,9 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: "Yönetim",
+    label: "Parametreler",
     items: [
+      { title: "SMS", href: "/sms", icon: MessageSquareText },
       { title: "Panel Kullanıcıları", href: "/panel-users", icon: UserCog },
       { title: "Denetim Kayıtları", href: "/audit-logs", icon: ScrollText },
       { title: "Ayarlar", href: "/settings", icon: Settings },

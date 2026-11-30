@@ -17,6 +17,14 @@ describe("navigation", () => {
     ]);
   });
 
+  it("lists SMS first under Parametreler", () => {
+    const group = navGroups.find((g) => g.label === "Parametreler");
+    expect(group?.items.map((item) => item.title).slice(0, 2)).toEqual([
+      "SMS",
+      "Panel Kullanıcıları",
+    ]);
+  });
+
   it("finds Organizasyon pages under their parent", () => {
     const items = navGroups[0].items;
     const index = items.findIndex((item) => item.title === "Organizasyon");
