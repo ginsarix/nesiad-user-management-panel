@@ -70,16 +70,6 @@ export const navGroups: NavGroup[] = [
       { title: "Genel Bakış", href: "/", icon: LayoutDashboard },
       { title: "Üyeler", href: "/members", icon: UserCheck },
       {
-        title: "Organizasyon",
-        icon: Network,
-        children: ORGANIZATIONS.map((organization) => ({
-          title: ORGANIZATION_INFO[organization].title,
-          href: organizationHref(organization),
-          icon: ORGANIZATION_ICONS[organization],
-        })),
-      },
-      { title: "SMS", href: "/sms", icon: MessageSquareText },
-      {
         title: "Finans",
         icon: Landmark,
         children: [
@@ -91,6 +81,16 @@ export const navGroups: NavGroup[] = [
           { title: "Tahakkuk", href: "/accruals", icon: ReceiptText },
         ],
       },
+      {
+        title: "Organizasyon",
+        icon: Network,
+        children: ORGANIZATIONS.map((organization) => ({
+          title: ORGANIZATION_INFO[organization].title,
+          href: organizationHref(organization),
+          icon: ORGANIZATION_ICONS[organization],
+        })),
+      },
+      { title: "SMS", href: "/sms", icon: MessageSquareText },
       {
         // a separate, undecided feature; not the Tahsilatlar page
         title: "Otomatik Tahsilatlar",

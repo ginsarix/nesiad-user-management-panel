@@ -7,10 +7,19 @@ import {
 } from "./nav";
 
 describe("navigation", () => {
-  it("finds Organizasyon pages under their parent, right after Üyeler", () => {
+  it("lists Üyeler, then Finans, then Organizasyon", () => {
+    const titles = navGroups[0].items.map((item) => item.title);
+    const index = titles.indexOf("Üyeler");
+    expect(titles.slice(index, index + 3)).toEqual([
+      "Üyeler",
+      "Finans",
+      "Organizasyon",
+    ]);
+  });
+
+  it("finds Organizasyon pages under their parent", () => {
     const items = navGroups[0].items;
     const index = items.findIndex((item) => item.title === "Organizasyon");
-    expect(items[index - 1]?.title).toBe("Üyeler");
 
     const organization = items[index];
     if (!organization || !isNavParent(organization)) {

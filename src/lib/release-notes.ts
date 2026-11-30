@@ -67,6 +67,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
         type: "changed",
         text: "Genel Bakış'ta Kasa - Banka kutusu aylık grafiğin yanına, Bu yıl aidatı olmayan aktif üyeler kutusu alttaki sıraya taşındı.",
       },
+      {
+        type: "changed",
+        text: "Yan menüde Finans artık Üyeler'in hemen altında, Organizasyon da Finans'ın altında.",
+      },
     ],
   },
   {
