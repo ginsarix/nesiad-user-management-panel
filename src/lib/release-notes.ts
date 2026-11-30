@@ -56,6 +56,18 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
     revision: 3,
     entries: [
       {
+        type: "new",
+        text: "Kasa - Banka dönemlerine Bitiş Tarihi eklendi; mevcut dönemler bir sonraki dönemin başlangıcından bir gün önce, son dönem ise başlangıcından bir yıl sonra bitecek şekilde dolduruldu.",
+      },
+      {
+        type: "changed",
+        text: "Tahsilat ve ödeme, tarihi seçilen Kasa - Banka'nın hiçbir dönemine girmiyorsa artık kaydedilmiyor.",
+      },
+      {
+        type: "changed",
+        text: "Kasa - Banka dönemleri artık çakışamaz ve kayıtlı tahsilat veya ödemeleri dönem dışında bırakacak dönem değişiklikleri kaydedilmiyor.",
+      },
+      {
         type: "changed",
         text: "Genel Bakış'taki Bu yıl tahsilatı olmayan aktif üyeler kutusu Bu yıl aidatı olmayan aktif üyeler oldu: artık yalnızca bu yıl Aidat türünde tahsilatı olmayan aktif üyeleri listeler.",
       },
