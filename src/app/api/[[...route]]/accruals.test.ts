@@ -9,7 +9,8 @@ import {
   parameterTable,
 } from "@/db/schema";
 import type { MemberStatus } from "@/lib/member-status";
-import { AIDAT_NAME_KEY, type ParameterKind } from "@/lib/parameters";
+import type { ParameterKind } from "@/lib/parameters";
+import { aidatCategoryId } from "@/test/aidat";
 import {
   deleteTestCashAccounts,
   insertTestCashAccount,
@@ -366,28 +367,8 @@ describe("records a tahakkuk row holds on to", () => {
 });
 
 describe("the members list's Aidat", () => {
-  /** The real "Aidat" Tahsilat Türü, made (and removed afterwards) if missing */
-  async function aidatCategory() {
-    const [existing] = await db
-      .select({ id: parameterTable.id })
-      .from(parameterTable)
-      .where(
-        and(
-          eq(parameterTable.kind, "collection_category"),
-          eq(parameterTable.nameKey, AIDAT_NAME_KEY),
-        ),
-      );
-    if (existing) return existing.id;
-    const [created] = await db
-      .insert(parameterTable)
-      .values({ kind: "collection_category", name: "Aidat", nameKey: "aidat" })
-      .returning({ id: parameterTable.id });
-    parameterIds.push(created.id);
-    return created.id;
-  }
-
   it("is the Aidat tahakkuk minus the Aidat tahsilatlar, null without either", async () => {
-    const aidat = await aidatCategory();
+    const aidat = await aidatCategoryId();
     const other = await addParameter("Aidat Değil");
     const cashAccountId = await insertTestCashAccount(
       `__test__ Aidat Kasa ${suffix}`,

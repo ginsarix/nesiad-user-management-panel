@@ -16,6 +16,7 @@ import {
 } from "@/db/schema";
 import { ISO_FORMAT, parseIsoDate, todayInIstanbul } from "@/lib/dates";
 import { compareTr } from "@/lib/turkish";
+import { aidatCategoryId } from "@/test/aidat";
 import {
   deleteTestCashAccounts,
   insertTestCashAccount,
@@ -42,7 +43,14 @@ const ids = {
   project: 0,
   counterparty: 0,
 };
-const m = { candidate: 0, active: 0, passive: 0, paying: 0 };
+const m = {
+  candidate: 0,
+  active: 0,
+  passive: 0,
+  paying: 0,
+  aidatPaid: 0,
+  aidatLastYear: 0,
+};
 const p = { collectionCategory: 0, paymentCategory: 0 };
 const sms = {
   foundingFailed: 0,
@@ -132,6 +140,8 @@ beforeAll(async () => {
   });
   m.paying = await insertMember({ companyId: company.id });
   m.passive = await insertMember({ status: "passive", companyId: company.id });
+  m.aidatPaid = await insertMember({});
+  m.aidatLastYear = await insertMember({});
 
   p.collectionCategory = await insertParameter("collection_category");
   p.paymentCategory = await insertParameter("payment_category");
@@ -163,6 +173,23 @@ beforeAll(async () => {
     date: today,
     projectId: project.id,
   });
+  const aidat = await aidatCategoryId();
+  await db.insert(collectionTable).values([
+    {
+      memberId: m.aidatPaid,
+      categoryId: aidat,
+      cashAccountId,
+      amount: "10.00",
+      date: today,
+    },
+    {
+      memberId: m.aidatLastYear,
+      categoryId: aidat,
+      cashAccountId,
+      amount: "10.00",
+      date: `${Number(today.slice(0, 4)) - 1}-12-31`,
+    },
+  ]);
 
   const title = `__test__ Dashboard ${tag}`;
   const [counterparty] = await db
@@ -363,17 +390,20 @@ describe("GET /api/dashboard", () => {
     expect(rows.every((row) => row.active)).toBe(true);
   });
 
-  it("lists Aktif members with no tahsilat this year", async () => {
+  it("lists Aktif members with no Aidat tahsilat this year", async () => {
     const { money } = await getDashboard();
-    const listed = money.membersWithoutCollection.map(
+    const listed = money.membersWithoutAidat.map(
       (member: { id: number }) => member.id,
     );
     expect(listed).toContain(m.active);
-    expect(listed).not.toContain(m.paying);
+    // a tahsilat of another Tahsilat Türü doesn't count
+    expect(listed).toContain(m.paying);
+    expect(listed).not.toContain(m.aidatPaid);
+    expect(listed).toContain(m.aidatLastYear);
     expect(listed).not.toContain(m.passive);
     expect(listed).not.toContain(m.candidate);
     expect(
-      money.membersWithoutCollection.find(
+      money.membersWithoutAidat.find(
         (member: { id: number }) => member.id === m.active,
       ),
     ).toEqual({ id: m.active, name: `__test__ Dashboard ${tag}` });

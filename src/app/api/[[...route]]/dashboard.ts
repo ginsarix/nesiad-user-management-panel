@@ -42,6 +42,7 @@ import {
 } from "@/lib/dashboard";
 import { todayInIstanbul } from "@/lib/dates";
 import { MEMBER_STATUSES, type MemberStatus } from "@/lib/member-status";
+import { AIDAT_NAME_KEY } from "@/lib/parameters";
 import { loadCelebrationsBetween } from "@/lib/sms/load-celebrations";
 import { getSmsSettings } from "@/lib/sms/settings";
 import { compareTr } from "@/lib/turkish";
@@ -256,8 +257,11 @@ async function activeCashAccounts() {
   };
 }
 
-/** Aktif members without a tahsilat dated this year, by name */
-async function membersWithoutCollection(from: string, to: string) {
+/**
+ * Aktif members without a tahsilat of the Tahsilat Türü named Aidat dated
+ * this year, by name (every Aktif member when there's no Aidat entry)
+ */
+async function membersWithoutAidat(from: string, to: string) {
   const members = await db
     .select({ id: memberTable.id, name: memberNameSql() })
     .from(memberTable)
@@ -268,10 +272,16 @@ async function membersWithoutCollection(from: string, to: string) {
           db
             .select({ one: sql`1` })
             .from(collectionTable)
+            .innerJoin(
+              parameterTable,
+              eq(collectionTable.categoryId, parameterTable.id),
+            )
             .where(
               and(
                 eq(collectionTable.memberId, memberTable.id),
                 between(collectionTable.date, from, to),
+                eq(parameterTable.kind, "collection_category"),
+                eq(parameterTable.nameKey, AIDAT_NAME_KEY),
               ),
             ),
         ),
@@ -361,7 +371,7 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
     byPaymentCategory,
     projects,
     cashAccounts,
-    withoutCollection,
+    withoutAidat,
     bySector,
     loginDates,
     joins,
@@ -378,7 +388,7 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
     paymentsByCategory(from, to),
     activeProjects(),
     activeCashAccounts(),
-    membersWithoutCollection(from, to),
+    membersWithoutAidat(from, to),
     membersBySector(),
     activeLoginDates(),
     joinsPerYear(today),
@@ -419,7 +429,7 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
       paymentsByCategory: byPaymentCategory,
       activeProjects: projects,
       cashAccounts,
-      membersWithoutCollection: withoutCollection,
+      membersWithoutAidat: withoutAidat,
     },
     membership: {
       bySector,

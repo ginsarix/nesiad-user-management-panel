@@ -53,6 +53,16 @@ export type ReleaseVersion = {
 export const RELEASE_VERSIONS: ReleaseVersion[] = [
   {
     date: "2026-11-30",
+    revision: 3,
+    entries: [
+      {
+        type: "changed",
+        text: "Genel Bakış'taki Bu yıl tahsilatı olmayan aktif üyeler kutusu Bu yıl aidatı olmayan aktif üyeler oldu: artık yalnızca bu yıl Aidat türünde tahsilatı olmayan aktif üyeleri listeler.",
+      },
+    ],
+  },
+  {
+    date: "2026-11-30",
     revision: 2,
     entries: [
       {

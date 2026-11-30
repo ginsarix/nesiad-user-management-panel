@@ -62,7 +62,7 @@ export function Dashboard() {
           >
             <MoneyChart monthly={data.money.monthly} />
           </Panel>
-          <MembersWithoutCollection data={data} />
+          <MembersWithoutAidat data={data} />
         </div>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <CashAccounts data={data} />
@@ -502,15 +502,15 @@ function MoneyTiles({ data }: { data: DashboardData }) {
   );
 }
 
-function MembersWithoutCollection({ data }: { data: DashboardData }) {
-  const members = data.money.membersWithoutCollection;
+function MembersWithoutAidat({ data }: { data: DashboardData }) {
+  const members = data.money.membersWithoutAidat;
   return (
     <Panel
-      title={`Bu yıl tahsilatı olmayan aktif üyeler${members.length ? ` (${members.length})` : ""}`}
-      note="Aidat borcu değil: yalnızca bu yıl hiç tahsilat girilmemiş olanlar"
+      title={`Bu yıl aidatı olmayan aktif üyeler${members.length ? ` (${members.length})` : ""}`}
+      note="Aidat borcu değil: yalnızca bu yıl Aidat türünde tahsilat girilmemiş olanlar"
     >
       {members.length === 0 ? (
-        <EmptyNote>Her aktif üyenin bu yıl tahsilatı var</EmptyNote>
+        <EmptyNote>Her aktif üyenin bu yıl aidat tahsilatı var</EmptyNote>
       ) : (
         <ul className="flex max-h-72 flex-col divide-y overflow-y-auto text-sm">
           {members.map((member) => (
