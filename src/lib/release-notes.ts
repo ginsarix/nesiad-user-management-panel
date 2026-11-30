@@ -58,6 +58,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
         type: "fixed",
         text: "Geniş tablolarda sağa kaydırınca sayfa başlığı ve tablo başlığı artık yan menünün üstüne binmiyor; tablo kendi kutusunda kayar.",
       },
+      {
+        type: "improved",
+        text: "Panel Kullanıcıları tablosu sayfanın tamamını kaplıyor; uzun e-posta adresleri yer darsa kısaltılır, üzerine gelince tamamı görünür.",
+      },
     ],
   },
   {

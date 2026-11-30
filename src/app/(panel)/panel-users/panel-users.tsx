@@ -141,6 +141,16 @@ export function PanelUsers({
         helper.accessor("email", {
           header: "E-posta",
           enableSorting: false,
+          // The grid's 0-minimum track lets the address shrink with an
+          // ellipsis, but never below min-w-48, while it still takes its
+          // full width when there's room
+          cell: (info) => (
+            <div className="grid min-w-48 grid-cols-[minmax(0,1fr)]">
+              <span className="truncate" title={info.getValue()}>
+                {info.getValue()}
+              </span>
+            </div>
+          ),
         }),
         helper.accessor((user) => formatPhone(user.phone), {
           id: "phone",
@@ -218,7 +228,7 @@ export function PanelUsers({
   const columnCount = table.getVisibleLeafColumns().length;
 
   return (
-    <div className="flex max-w-5xl flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm text-muted-foreground">
           Panele giriş yapabilen kişiler. Her kullanıcı diğerlerini yönetebilir.
