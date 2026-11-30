@@ -117,6 +117,27 @@ function hasRecordsError(
   return `Bu hesaba ait ${parts.join(" ve ")} var. Silmek yerine pasif yapabilirsiniz.`;
 }
 
+/** Thrown to roll back a period edit that leaves records outside every period */
+class StrandedRecordsError extends Error {
+  constructor(
+    readonly counts: { collectionCount: number; paymentCount: number },
+  ) {
+    super("stranded records");
+  }
+}
+
+/** "Bu değişiklikle 2 tahsilat ve 1 ödeme hiçbir döneme girmeyecek. …" */
+function strandedRecordsError({
+  collectionCount,
+  paymentCount,
+}: StrandedRecordsError["counts"]) {
+  const parts = [
+    collectionCount > 0 && `${collectionCount} tahsilat`,
+    paymentCount > 0 && `${paymentCount} ödeme`,
+  ].filter(Boolean);
+  return `Bu değişiklikle ${parts.join(" ve ")} hiçbir döneme girmeyecek. Önce kayıtların tarihini veya hesabını değiştirin.`;
+}
+
 function duplicateName(error: unknown) {
   return pgErrorCode(error) === UNIQUE_VIOLATION;
 }
@@ -243,6 +264,9 @@ export const cashAccountsRoute = new Hono<AppEnv>()
             // checks every id before writing anything
             const periods = await replacePeriods(tx, id, values.periods);
             if (periods === "unknown period") return "unknown period";
+            if ("stranded" in periods) {
+              throw new StrandedRecordsError(periods.stranded);
+            }
             changes.push(
               ...change(PERIODS_LABEL, periods.before, periods.after),
             );
@@ -275,6 +299,12 @@ export const cashAccountsRoute = new Hono<AppEnv>()
         }
         return c.json({ id, message: "Kasa - Banka güncellendi" }, 200);
       } catch (error) {
+        if (error instanceof StrandedRecordsError) {
+          return c.json(
+            { error: strandedRecordsError(error.counts), field: "periods" },
+            409,
+          );
+        }
         if (duplicateName(error)) {
           return c.json({ error: DUPLICATE_NAME_ERROR, field: "name" }, 409);
         }

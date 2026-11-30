@@ -5,8 +5,8 @@ import { INVALID_DATE_MESSAGE, REQUIRED_DATE_MESSAGE } from "./shared";
 
 const INVALID_AMOUNT = "Geçerli bir tutar girin";
 export const NO_PERIODS_MESSAGE = "En az bir dönem olmalı";
-export const DUPLICATE_PERIOD_MESSAGE =
-  "Aynı başlangıç tarihli iki dönem olamaz";
+export const END_BEFORE_START_MESSAGE = "Bitiş tarihi başlangıçtan önce olamaz";
+export const OVERLAPPING_PERIODS_MESSAGE = "Dönemler çakışamaz";
 
 const nameSchema = z
   .string()
@@ -23,25 +23,46 @@ function anyDate(parseDate: (text: string) => Date | null) {
     .refine((text) => parseDate(text) !== null, INVALID_DATE_MESSAGE);
 }
 
-/** Flags every period after the first that repeats a start date */
-function refineDistinctStarts(
-  periods: readonly { startDate: string }[],
+/**
+ * Flags an end before its start, then every period that starts on or before
+ * the end of one starting earlier (or on the same day, earlier in the list).
+ * `toIso` turns a typed date into yyyy-MM-dd, "" when it isn't one; those
+ * rows are left to their own field's check.
+ */
+function refinePeriodRanges(
+  periods: readonly { startDate: string; endDate: string }[],
   ctx: z.RefinementCtx,
-  key: (startDate: string) => string,
+  toIso: (date: string) => string,
 ) {
-  const seen = new Set<string>();
-  periods.forEach((period, index) => {
-    const start = key(period.startDate);
-    if (!start) return;
-    if (seen.has(start)) {
+  const ranges = periods.map((period, index) => ({
+    index,
+    start: toIso(period.startDate),
+    end: toIso(period.endDate),
+  }));
+  for (const range of ranges) {
+    if (range.start && range.end && range.end < range.start) {
       ctx.addIssue({
         code: "custom",
-        message: DUPLICATE_PERIOD_MESSAGE,
-        path: [index, "startDate"],
+        message: END_BEFORE_START_MESSAGE,
+        path: [range.index, "endDate"],
       });
     }
-    seen.add(start);
-  });
+  }
+
+  const valid = ranges
+    .filter((range) => range.start && range.end && range.start <= range.end)
+    .sort((a, b) => a.start.localeCompare(b.start) || a.index - b.index);
+  let latestEnd = "";
+  for (const range of valid) {
+    if (latestEnd && range.start <= latestEnd) {
+      ctx.addIssue({
+        code: "custom",
+        message: OVERLAPPING_PERIODS_MESSAGE,
+        path: [range.index, "startDate"],
+      });
+    }
+    if (range.end > latestEnd) latestEnd = range.end;
+  }
 }
 
 /** A period as the API takes it; `id` when it's an existing one (PATCH) */
@@ -58,7 +79,9 @@ const periodsApiSchema = z
   .array(cashAccountPeriodApiSchema)
   .min(1, NO_PERIODS_MESSAGE)
   .superRefine((periods, ctx) =>
-    refineDistinctStarts(periods, ctx, (start) => start),
+    refinePeriodRanges(periods, ctx, (date) =>
+      parseIsoDate(date) ? date : "",
+    ),
   );
 
 /** POST /api/cash-accounts */
@@ -89,6 +112,7 @@ export type CarryOverValues = z.input<typeof carryOverSchema>;
 const periodFormSchema = z.object({
   id: z.number().optional(),
   startDate: anyDate(parseDisplayDate),
+  endDate: anyDate(parseDisplayDate),
   openingBalance: z
     .string()
     .trim()
@@ -106,7 +130,7 @@ export const cashAccountFormSchema = z.object({
     .array(periodFormSchema)
     .min(1, NO_PERIODS_MESSAGE)
     .superRefine((periods, ctx) =>
-      refineDistinctStarts(periods, ctx, (start) => displayToIso(start)),
+      refinePeriodRanges(periods, ctx, displayToIso),
     ),
 });
 
@@ -132,6 +156,7 @@ export function cashAccountToApi(
     periods: values.periods.map((period) => ({
       ...(period.id !== undefined && { id: period.id }),
       startDate: displayToIso(period.startDate),
+      endDate: displayToIso(period.endDate),
       // the schema has checked it parses
       openingBalance:
         period.openingBalance === ""

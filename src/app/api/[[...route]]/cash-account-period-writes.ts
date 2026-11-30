@@ -3,6 +3,7 @@ import type { Transaction } from "@/db";
 import { cashAccountPeriodTable } from "@/db/schema";
 import { periodsAuditText } from "@/lib/cash-account-periods";
 import { toKurus } from "@/lib/money";
+import { selectOutsideRecordIds } from "./cash-account-queries";
 
 const NO_LINK = { carriedFromPeriodId: null, carriedAmount: null };
 
@@ -14,8 +15,11 @@ const NO_LINK = { carriedFromPeriodId: null, carriedAmount: null };
  *
  * Devir links are dropped where they no longer describe the period's
  * Başlangıç Bakiyesi: a hand-typed amount, a deleted source, or a source no
- * longer earlier than the period. Returns the before/after audit texts, or
- * "unknown period" when an `id` isn't one of the account's periods.
+ * longer earlier than the period. Returns the before/after audit texts,
+ * "unknown period" when an `id` isn't one of the account's periods, or
+ * `stranded` with the counts of tahsilatlar and ödemeler that were in a
+ * period and now are in none; the caller must then roll back, since the
+ * periods are already written. Records outside before stay allowed.
  */
 export async function replacePeriods(
   tx: Transaction,
@@ -26,7 +30,11 @@ export async function replacePeriods(
     endDate: string;
     openingBalance: string;
   }[],
-): Promise<{ before: string; after: string } | "unknown period"> {
+): Promise<
+  | { before: string; after: string }
+  | "unknown period"
+  | { stranded: { collectionCount: number; paymentCount: number } }
+> {
   const existing = await tx
     .select()
     .from(cashAccountPeriodTable)
@@ -37,6 +45,8 @@ export async function replacePeriods(
   ) {
     return "unknown period";
   }
+
+  const outsideBefore = await selectOutsideRecordIds(tx, cashAccountId);
 
   const keptIds = new Set(periods.map((period) => period.id));
   const deletedIds = existing
@@ -94,6 +104,23 @@ export async function replacePeriods(
       and p.cash_account_id = ${cashAccountId}
       and s.start_date >= p.start_date
   `);
+
+  const outsideAfter = await selectOutsideRecordIds(tx, cashAccountId);
+  const newlyOutside = (before: number[], after: number[]) => {
+    const was = new Set(before);
+    return after.filter((id) => !was.has(id)).length;
+  };
+  const collectionCount = newlyOutside(
+    outsideBefore.collections,
+    outsideAfter.collections,
+  );
+  const paymentCount = newlyOutside(
+    outsideBefore.payments,
+    outsideAfter.payments,
+  );
+  if (collectionCount > 0 || paymentCount > 0) {
+    return { stranded: { collectionCount, paymentCount } };
+  }
 
   return {
     before: periodsAuditText(existing),

@@ -268,7 +268,7 @@ describe("POST /api/cash-accounts", () => {
     expect(body.error).toBe("En az bir dönem olmalı");
   });
 
-  it("refuses two periods with the same start date", async () => {
+  it("refuses overlapping periods", async () => {
     const { res, body } = await create({
       name: `__test__ Çift ${suffix}`,
       periods: [
@@ -285,7 +285,10 @@ describe("POST /api/cash-accounts", () => {
       ],
     });
     expect(res.status).toBe(400);
-    expect(body.error).toBe("Aynı başlangıç tarihli iki dönem olamaz");
+    expect(body).toEqual({
+      error: "Dönemler çakışamaz",
+      field: "periods.1.startDate",
+    });
   });
 
   it("allows a period starting in the future", async () => {
@@ -815,6 +818,119 @@ describe("PATCH /api/cash-accounts/:id periods", () => {
         carriedAmount: null,
       }),
     ]);
+  });
+
+  it("stores and audits a changed end date", async () => {
+    const { id, name, a, b } = await twoPeriods("__test__ Bitiş");
+    const res = await patch(id, {
+      name,
+      active: true,
+      periods: [
+        {
+          id: a.id,
+          startDate: "2025-01-01",
+          endDate: "2025-06-30",
+          openingBalance: "100.00",
+        },
+        {
+          id: b.id,
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "0.00",
+        },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect((await get(id)).body.periods[0].endDate).toBe("2025-06-30");
+    expect((await latestAudit(id, "update")).changes).toEqual([
+      {
+        label: "Dönemler",
+        from: "01.01.2025 – 31.12.2025: 100,00 TL; 01.01.2026 – 31.12.2026: 0,00 TL",
+        to: "01.01.2025 – 30.06.2025: 100,00 TL; 01.01.2026 – 31.12.2026: 0,00 TL",
+      },
+    ]);
+  });
+
+  it("refuses a change that leaves records outside every period", async () => {
+    const { id, name, a, b } = await twoPeriods("__test__ Dışarıda");
+    await addCollection(id, "5.00", "2025-08-01");
+    await addCollection(id, "5.00", "2025-09-01");
+    await addPayment(id, "5.00", "2025-10-01");
+    const res = await patch(id, {
+      name: `${name} yeni`,
+      active: true,
+      periods: [
+        {
+          id: a.id,
+          startDate: "2025-01-01",
+          endDate: "2025-06-30",
+          openingBalance: "100.00",
+        },
+        {
+          id: b.id,
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "0.00",
+        },
+      ],
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error:
+        "Bu değişiklikle 2 tahsilat ve 1 ödeme hiçbir döneme girmeyecek. Önce kayıtların tarihini veya hesabını değiştirin.",
+      field: "periods",
+    });
+    const { body } = await get(id);
+    expect(body.name).toBe(name);
+    expect(body.periods[0].endDate).toBe("2025-12-31");
+    expect(await latestAudit(id, "update")).toBeUndefined();
+  });
+
+  it("names only the kind of record a change would leave outside", async () => {
+    const { id, name, b } = await twoPeriods("__test__ Dışarıda Ödeme");
+    await addPayment(id, "5.00", "2025-10-01");
+    const res = await patch(id, {
+      name,
+      active: true,
+      periods: [
+        {
+          id: b.id,
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "0.00",
+        },
+      ],
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe(
+      "Bu değişiklikle 1 ödeme hiçbir döneme girmeyecek. Önce kayıtların tarihini veya hesabını değiştirin.",
+    );
+  });
+
+  it("saves while records already outside stay outside", async () => {
+    const { id, name, a, b } = await twoPeriods("__test__ Zaten Dışarıda");
+    await addCollection(id, "5.00", "2024-06-01");
+    expect((await patch(id, { name, active: false })).status).toBe(200);
+    const res = await patch(id, {
+      name,
+      active: false,
+      periods: [
+        {
+          id: a.id,
+          startDate: "2025-01-01",
+          endDate: "2025-12-31",
+          openingBalance: "150.00",
+        },
+        {
+          id: b.id,
+          startDate: "2026-01-01",
+          endDate: "2026-12-31",
+          openingBalance: "0.00",
+        },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect((await get(id)).body.periods[0].openingBalance).toBe("150.00");
   });
 
   it("PATCH without changes writes no audit entry", async () => {
