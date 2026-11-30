@@ -63,6 +63,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
         type: "new",
         text: "Genel Bakış'taki Kasa - Banka kutusunun altına tüm aktif hesapların güncel bakiyelerinin toplamını gösteren Toplam satırı eklendi.",
       },
+      {
+        type: "changed",
+        text: "Genel Bakış'ta Kasa - Banka kutusu aylık grafiğin yanına, Bu yıl aidatı olmayan aktif üyeler kutusu alttaki sıraya taşındı.",
+      },
     ],
   },
   {

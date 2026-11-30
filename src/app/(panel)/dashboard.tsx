@@ -62,10 +62,10 @@ export function Dashboard() {
           >
             <MoneyChart monthly={data.money.monthly} />
           </Panel>
-          <MembersWithoutAidat data={data} />
+          <CashAccounts data={data} />
         </div>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <CashAccounts data={data} />
+          <MembersWithoutAidat data={data} />
           <Panel title="Tahsilat türleri" note={String(data.year)}>
             <BarList
               empty="Bu yıl tahsilat yok"
