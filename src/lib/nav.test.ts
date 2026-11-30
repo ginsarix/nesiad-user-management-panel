@@ -46,7 +46,7 @@ describe("navigation", () => {
     expect(isNavParentActive(organization, path)).toBe(true);
   });
 
-  it("puts Kasa - Banka first, then Ödemeler, Cariler, Tahsilatlar, Projeler and Tahakkuk under Finans", () => {
+  it("puts Tahsilatlar first, then Ödemeler, Cariler, Kasa - Banka, Projeler and Tahakkuk under Finans", () => {
     const finans = navGroups
       .flatMap((group) => group.items)
       .find((item) => item.title === "Finans");
@@ -56,10 +56,10 @@ describe("navigation", () => {
         ? finans.children.map((child) => child.title)
         : [],
     ).toEqual([
-      "Kasa - Banka",
+      "Tahsilatlar",
       "Ödemeler",
       "Cariler",
-      "Tahsilatlar",
+      "Kasa - Banka",
       "Projeler",
       "Tahakkuk",
     ]);

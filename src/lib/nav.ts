@@ -73,10 +73,10 @@ export const navGroups: NavGroup[] = [
         title: "Finans",
         icon: Landmark,
         children: [
-          { title: "Kasa - Banka", href: "/cash-accounts", icon: Vault },
+          { title: "Tahsilatlar", href: "/collections", icon: Coins },
           { title: "Ödemeler", href: "/payments", icon: HandCoins },
           { title: "Cariler", href: "/counterparties", icon: BookUser },
-          { title: "Tahsilatlar", href: "/collections", icon: Coins },
+          { title: "Kasa - Banka", href: "/cash-accounts", icon: Vault },
           { title: "Projeler", href: "/projects", icon: FolderKanban },
           { title: "Tahakkuk", href: "/accruals", icon: ReceiptText },
         ],

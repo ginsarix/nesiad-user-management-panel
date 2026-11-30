@@ -83,6 +83,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
         type: "removed",
         text: "Genel Bakış'taki Finans bölümünün üstündeki Tahsilat, Ödeme ve Fark kutuları kaldırıldı.",
       },
+      {
+        type: "changed",
+        text: "Yan menüdeki Finans grubunda sıra Tahsilatlar, Ödemeler, Cariler, Kasa - Banka, Projeler, Tahakkuk oldu.",
+      },
     ],
   },
   {
