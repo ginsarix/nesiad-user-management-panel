@@ -16,7 +16,11 @@ import {
   diffFields,
   formatAudit,
 } from "@/lib/audit-diff";
-import { currentPeriodOf, periodsAuditText } from "@/lib/cash-account-periods";
+import {
+  currentPeriodOf,
+  openingPeriodOf,
+  periodsAuditText,
+} from "@/lib/cash-account-periods";
 import { isoToDisplay, todayInIstanbul } from "@/lib/dates";
 import { formatAmountText } from "@/lib/money";
 import { compareTr } from "@/lib/turkish";
@@ -177,7 +181,8 @@ export const cashAccountsRoute = new Hono<AppEnv>()
 
       const rows = await selectPeriodBalances(db, [account.id]);
       const outside = await selectOutsidePeriods(db, account.id);
-      const current = currentPeriodOf(rows, todayInIstanbul());
+      const today = todayInIstanbul();
+      const current = currentPeriodOf(rows, today);
       const balanceOf = new Map(rows.map((row) => [row.id, row.balance]));
       const periods = rows.map(({ cashAccountId: _, ...period }) => ({
         ...period,
@@ -192,6 +197,8 @@ export const cashAccountsRoute = new Hono<AppEnv>()
           ...account,
           balance: current?.balance ?? null,
           currentPeriodId: current?.id ?? null,
+          // the tab the page opens on, and the Devir box's destination
+          openingPeriodId: openingPeriodOf(rows, today)?.id ?? null,
           periods,
           outside,
         },

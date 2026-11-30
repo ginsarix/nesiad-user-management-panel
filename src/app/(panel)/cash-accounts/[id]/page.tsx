@@ -26,9 +26,9 @@ export default async function CashAccountPage({
     .catch(console.error);
   if (account === null) notFound();
 
-  // the tab the page opens on: the current period, else the first
+  // the tab the page opens on (openingPeriodOf), else the first
   const period =
-    account?.periods.find((p) => p.id === account.currentPeriodId) ??
+    account?.periods.find((p) => p.id === account.openingPeriodId) ??
     account?.periods[0];
   if (period) {
     const range = { from: period.startDate, to: period.endDate };

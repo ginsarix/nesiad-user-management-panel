@@ -29,7 +29,7 @@ function Figure({ label, amount }: { label: string; amount: string }) {
   );
 }
 
-/** One tab per period, oldest first, opening on the current one */
+/** One tab per period, oldest first, opening on `openingPeriodId` */
 export function PeriodTabs({ account }: { account: CashAccount }) {
   const { periods } = account;
   if (periods.length === 0) {
@@ -39,7 +39,7 @@ export function PeriodTabs({ account }: { account: CashAccount }) {
       </p>
     );
   }
-  const opening = String(account.currentPeriodId ?? periods[0].id);
+  const opening = String(account.openingPeriodId ?? periods[0].id);
 
   return (
     <Tabs key={opening} defaultValue={opening} className="flex flex-col gap-3">

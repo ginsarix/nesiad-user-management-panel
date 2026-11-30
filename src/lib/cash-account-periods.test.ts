@@ -5,6 +5,7 @@ import {
   defaultPeriodEnd,
   isCarryStale,
   nextPeriodStart,
+  openingPeriodOf,
   periodIndexFor,
   periodRangeText,
   periodsAuditText,
@@ -42,6 +43,22 @@ describe("currentPeriodOf", () => {
     expect(currentPeriodOf(P, "2026-02-01")).toBeNull();
     expect(currentPeriodOf(P, "2028-02-01")).toBeNull();
     expect(currentPeriodOf([], "2024-06-01")).toBeNull();
+  });
+});
+
+describe("openingPeriodOf", () => {
+  it("is the current period while there is one", () => {
+    expect(openingPeriodOf(P, "2026-11-25")?.id).toBe(2);
+  });
+
+  it("is the latest started one in a gap or after every end", () => {
+    expect(openingPeriodOf(P, "2026-02-01")?.id).toBe(1);
+    expect(openingPeriodOf(P, "2030-01-01")?.id).toBe(3);
+  });
+
+  it("is the first before every period, null without any", () => {
+    expect(openingPeriodOf(P, "2020-01-01")?.id).toBe(1);
+    expect(openingPeriodOf([], "2020-01-01")).toBeNull();
   });
 });
 

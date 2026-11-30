@@ -28,6 +28,22 @@ export function currentPeriodOf<T extends PeriodRange>(
   return periods[periodIndexFor(periods, today)] ?? null;
 }
 
+/**
+ * The period the details page opens on: the current one, else the latest
+ * that has started (today is in a gap or past every end), else the first
+ */
+export function openingPeriodOf<T extends PeriodRange>(
+  periods: readonly T[],
+  today: string,
+): T | null {
+  return (
+    currentPeriodOf(periods, today) ??
+    periods.findLast((period) => period.startDate <= today) ??
+    periods[0] ??
+    null
+  );
+}
+
 function shiftIso(iso: string, shift: (date: Date) => Date): string {
   const date = parseIsoDate(iso);
   if (!date) throw new Error(`Invalid date: ${iso}`);

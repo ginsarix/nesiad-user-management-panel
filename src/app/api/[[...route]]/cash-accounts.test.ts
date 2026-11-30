@@ -164,6 +164,7 @@ type Account = {
   paymentCount: number;
   collectionCount: number;
   currentPeriodId: number | null;
+  openingPeriodId: number | null;
   periods: Period[];
   outside: {
     collectionCount: number;
@@ -480,11 +481,18 @@ describe("Bakiye", () => {
           endDate: "2020-12-31",
           openingBalance: "5.00",
         },
+        {
+          startDate: "2021-01-01",
+          endDate: "2021-12-31",
+          openingBalance: "0.00",
+        },
       ],
     });
     const { body: account } = await get(body.id);
     expect(account.balance).toBeNull();
     expect(account.currentPeriodId).toBeNull();
+    // the page opens on the latest period that has started
+    expect(account.openingPeriodId).toBe(account.periods[1].id);
     expect(await listItem(body.id)).toMatchObject({
       balance: null,
       currentPeriodStart: null,

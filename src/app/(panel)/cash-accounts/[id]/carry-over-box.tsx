@@ -24,10 +24,10 @@ const NOTE =
  */
 export function CarryOverBox({ account }: { account: CashAccount }) {
   const { periods } = account;
-  const currentIndex = periods.findIndex(
-    (period) => period.id === account.currentPeriodId,
+  const openingIndex = periods.findIndex(
+    (period) => period.id === account.openingPeriodId,
   );
-  const initial = defaultCarryPair(periods, currentIndex);
+  const initial = defaultCarryPair(periods, openingIndex);
   const [toId, setToId] = useState(initial?.toId ?? null);
   const [fromId, setFromId] = useState(initial?.fromId ?? null);
 
