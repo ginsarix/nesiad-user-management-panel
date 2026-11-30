@@ -125,31 +125,6 @@ function failedSms(today: string) {
     .orderBy(desc(smsSendTable.celebrationDate), desc(smsSendTable.id));
 }
 
-/** This year's tahsilat and ödeme totals and their difference, all summed in Postgres */
-async function yearTotals(from: string, to: string) {
-  const { rows } = await db.execute<{
-    collected: string;
-    paid: string;
-    net: string;
-  }>(sql`
-    with c as (
-      select coalesce(sum(${collectionTable.amount}), 0) as total
-      from ${collectionTable}
-      where ${collectionTable.date} between ${from} and ${to}
-    ), p as (
-      select coalesce(sum(${paymentTable.amount}), 0) as total
-      from ${paymentTable}
-      where ${paymentTable.date} between ${from} and ${to}
-    )
-    select
-      c.total::numeric(14,2)::text as collected,
-      p.total::numeric(14,2)::text as paid,
-      (c.total - p.total)::numeric(14,2)::text as net
-    from c, p
-  `);
-  return rows[0];
-}
-
 /** Monthly totals from `from` on, keyed "yyyy-MM" */
 async function monthlyTotals(from: string, to: string) {
   const collectedMonth = sql<string>`to_char(${collectionTable.date}, 'YYYY-MM')`;
@@ -362,7 +337,6 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
     celebrations,
     smsSettings,
     unsentSms,
-    totals,
     monthly,
     byCollectionCategory,
     byPaymentCategory,
@@ -379,7 +353,6 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
     loadCelebrationsBetween(today, CELEBRATION_DAYS),
     getSmsSettings(),
     failedSms(today),
-    yearTotals(from, to),
     monthlyTotals(chartFrom, to),
     collectionsByCategory(from, to),
     paymentsByCategory(from, to),
@@ -416,7 +389,6 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
     },
     memberCounts: statusCounts,
     money: {
-      totals,
       monthly: months.map((month) => ({
         month,
         collected: monthly.collected.get(month) ?? "0.00",

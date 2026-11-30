@@ -79,6 +79,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
         type: "changed",
         text: "Üye ekleme ve düzenleme formundaki Organizasyonlar bölümünün adı Dernekteki Görevleri oldu.",
       },
+      {
+        type: "removed",
+        text: "Genel Bakış'taki Finans bölümünün üstündeki Tahsilat, Ödeme ve Fark kutuları kaldırıldı.",
+      },
     ],
   },
   {

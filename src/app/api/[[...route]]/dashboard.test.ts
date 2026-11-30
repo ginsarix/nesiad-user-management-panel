@@ -334,17 +334,8 @@ describe("GET /api/dashboard", () => {
     expect(byId(sms.failed).linkMemberId).toBeNull();
   });
 
-  it("totals this year's money in Postgres, with the difference", async () => {
-    const { totals, monthly } = (await getDashboard()).money;
-    for (const value of [totals.collected, totals.paid, totals.net]) {
-      expect(value).toMatch(/^-?\d+\.\d{2}$/);
-    }
-    expect(cents(totals.net)).toBe(
-      cents(totals.collected) - cents(totals.paid),
-    );
-    expect(cents(totals.collected)).toBeGreaterThanOrEqual(BigInt(10000));
-    expect(cents(totals.paid)).toBeGreaterThanOrEqual(BigInt(4050));
-
+  it("sums the monthly money in Postgres", async () => {
+    const { monthly } = (await getDashboard()).money;
     expect(monthly).toHaveLength(12);
     expect(monthly.at(-1).month).toBe(today.slice(0, 7));
     expect(cents(monthly.at(-1).collected)).toBeGreaterThanOrEqual(

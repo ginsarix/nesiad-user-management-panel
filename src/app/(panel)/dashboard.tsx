@@ -53,7 +53,6 @@ export function Dashboard() {
       </Section>
 
       <Section title={`Finans · ${data.year}`}>
-        <MoneyTiles data={data} />
         <div className="grid gap-4 xl:grid-cols-3">
           <Panel
             title="Aylık tahsilat ve ödeme"
@@ -474,31 +473,6 @@ function FailedSms({ data }: { data: DashboardData }) {
         </ul>
       )}
     </Panel>
-  );
-}
-
-function MoneyTiles({ data }: { data: DashboardData }) {
-  const { collected, paid, net } = data.money.totals;
-  return (
-    <div className="grid gap-4 sm:grid-cols-3">
-      <StatTile
-        label="Tahsilat"
-        value={formatAmount(collected)}
-        note={`${data.year} yılı toplamı`}
-        href={`/collections?${yearParams(data.year)}`}
-      />
-      <StatTile
-        label="Ödeme"
-        value={formatAmount(paid)}
-        note={`${data.year} yılı toplamı`}
-        href={`/payments?${yearParams(data.year)}`}
-      />
-      <StatTile
-        label="Fark"
-        value={formatAmount(net)}
-        note="Tahsilat − Ödeme"
-      />
-    </div>
   );
 }
 
