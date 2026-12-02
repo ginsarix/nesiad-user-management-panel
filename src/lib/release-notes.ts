@@ -52,6 +52,15 @@ export type ReleaseVersion = {
  */
 export const RELEASE_VERSIONS: ReleaseVersion[] = [
   {
+    date: "2026-12-02",
+    entries: [
+      {
+        type: "new",
+        text: 'Üyeler sayfasına "Excel\'e aktar" düğmesi eklendi; listede görünen üyeleri, gizli sütunlar dahil tüm üye ve firma bilgileriyle (fotoğraf, logo ve belgeler hariç) indirir.',
+      },
+    ],
+  },
+  {
     date: "2026-11-30",
     revision: 3,
     entries: [

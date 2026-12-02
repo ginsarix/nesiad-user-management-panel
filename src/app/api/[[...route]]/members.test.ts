@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { readSheet } from "read-excel-file/node";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import {
@@ -1937,5 +1938,88 @@ describe("POST /api/members/:id/decision", () => {
       { label: "SMS", value: "Gönderildi" },
       { label: "Mod", value: "Deneme (SMS gönderilmedi)" },
     ]);
+  });
+});
+
+describe("POST /api/members/export", () => {
+  function exportIds(ids: string) {
+    return membersRoute.request("/export", {
+      method: "POST",
+      body: new URLSearchParams({ ids }),
+    });
+  }
+
+  it("exports the given members in order, with their company in full", async () => {
+    const sector = await createSector(`__test__ Excel Sektör ${Date.now()}`);
+    const company = await insertCompany("__test__ Excel Firma", {
+      sectorId: sector.id,
+      phone: "0384 111 22 33",
+      address: "Nevşehir",
+      website: "ornek.com",
+      foundingDate: "2001-05-04",
+      employeeCount: 12,
+      companyIntro: "Tanıtım",
+      logo: "logo.png",
+    });
+    const first = await insertMember({
+      firstName: "__test__ Excel",
+      lastName: "Bir",
+      companyId: company.id,
+      companyRole: "Müdür",
+      nationalId: "01234567890",
+      gender: "female",
+      birthDate: "1980-01-02",
+      photo: "photo.jpg",
+      identityDocument: "kimlik.pdf",
+    });
+    const second = await insertMember({
+      firstName: "__test__ Excel",
+      lastName: "İki",
+      status: "passive",
+    });
+
+    const res = await exportIds(`${second.id},${first.id},2147483000`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Disposition")).toMatch(
+      /^attachment; filename="uyeler-\d{4}-\d{2}-\d{2}\.xlsx"$/,
+    );
+
+    const rows = await readSheet(Buffer.from(await res.arrayBuffer()));
+    const [head, ...data] = rows;
+    const column = (title: string) => head.indexOf(title);
+    // the unknown id is skipped; the given order is kept
+    expect(data.map((row) => row[column("Soyadı")])).toEqual(["İki", "Bir"]);
+    expect(data[0][column("Durum")]).toBe("Pasif");
+    expect(data[0][column("Firma")]).toBeNull();
+
+    const row = data[1];
+    expect(row[column("Firma")]).toBe("__test__ Excel Firma");
+    expect(row[column("Görev")]).toBe("Müdür");
+    expect(row[column("Sektör")]).toBe(sector.name);
+    expect(row[column("TC Kimlik No")]).toBe("01234567890");
+    expect(row[column("Cinsiyet")]).toBe("Kadın");
+    expect(row[column("Doğum Tarihi")]).toEqual(
+      new Date("1980-01-02T00:00:00Z"),
+    );
+    expect(row[column("Firma Telefonu")]).toBe("0384 111 22 33");
+    expect(row[column("Kuruluş Tarihi")]).toEqual(
+      new Date("2001-05-04T00:00:00Z"),
+    );
+    expect(row[column("Çalışan Sayısı")]).toBe(12);
+    // files aren't exported
+    expect(row).not.toContain("logo.png");
+    expect(row).not.toContain("photo.jpg");
+    expect(row).not.toContain("kimlik.pdf");
+  });
+
+  it("exports just the header for no members", async () => {
+    const res = await exportIds("");
+    expect(res.status).toBe(200);
+    const rows = await readSheet(Buffer.from(await res.arrayBuffer()));
+    expect(rows).toHaveLength(1);
+  });
+
+  it("refuses ids that aren't a list of numbers", async () => {
+    expect((await exportIds("1,abc")).status).toBe(400);
   });
 });

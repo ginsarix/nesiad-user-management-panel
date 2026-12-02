@@ -31,7 +31,7 @@ export function dateCell(isoDate: string): CellObject {
 export function xlsxResponse(
   c: Context,
   buffer: Buffer,
-  baseName: "odemeler" | "cariler" | "tahsilatlar",
+  baseName: "odemeler" | "cariler" | "tahsilatlar" | "uyeler",
 ) {
   return c.body(new Uint8Array(buffer), 200, {
     "Content-Type": XLSX_TYPE,

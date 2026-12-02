@@ -1,7 +1,9 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import writeXlsxFile, { type CellObject } from "write-excel-file/node";
+import { z } from "zod";
 import { db, type Executor, type Transaction } from "@/db";
 import {
   type AuditChange,
@@ -27,6 +29,7 @@ import {
   diffRedacted,
   formatAudit,
 } from "@/lib/audit-diff";
+import { todayInIstanbul } from "@/lib/dates";
 import { deleteFiles } from "@/lib/file-storage";
 import { memberName } from "@/lib/member-name";
 import {
@@ -34,7 +37,11 @@ import {
   type MemberRecordCounts,
   memberRecordsText,
 } from "@/lib/member-records";
-import { isEstablished, type MemberStatus } from "@/lib/member-status";
+import {
+  isEstablished,
+  MEMBER_STATUS_LABELS,
+  type MemberStatus,
+} from "@/lib/member-status";
 import { maskNationalId } from "@/lib/national-id";
 import { NOTICE_OUTCOME_LABELS } from "@/lib/notice-outcome";
 import { AIDAT_NAME_KEY } from "@/lib/parameters";
@@ -59,6 +66,7 @@ import {
 } from "./company-writes";
 import { FOREIGN_KEY_VIOLATION, pgErrorCode } from "./db-errors";
 import { type AppEnv, actorOf } from "./env";
+import { amountCell, dateCell, header, xlsxResponse } from "./excel";
 import {
   LOGO_ORIGINAL_ALONE_ERROR,
   logoChangeSide,
@@ -226,6 +234,20 @@ function aidatCollected() {
     .as("aidat_collected");
 }
 
+/**
+ * Aidat: tahakkuk − tahsilat of the Aidat Tahsilat Türü ("-250.00" when they
+ * paid more); null when the member has neither
+ */
+function aidatBalance(
+  accrued: ReturnType<typeof aidatAccrued>,
+  collected: ReturnType<typeof aidatCollected>,
+) {
+  return sql<string | null>`case
+    when ${accrued.memberId} is null and ${collected.memberId} is null then null
+    else (coalesce(${accrued.total}, 0) - coalesce(${collected.total}, 0))::numeric(14,2)::text
+  end`;
+}
+
 /** Every member with their company's summary; no TC number or documents */
 async function listMembers() {
   const counts = companyMemberCounts();
@@ -237,12 +259,7 @@ async function listMembers() {
       company: companySummaryColumns,
       sectorName: sectorTable.name,
       memberCount: counts.memberCount,
-      // Aidat: tahakkuk − tahsilat of the Aidat Tahsilat Türü ("-250.00"
-      // when they paid more); null when the member has neither
-      aidatBalance: sql<string | null>`case
-        when ${accrued.memberId} is null and ${collected.memberId} is null then null
-        else (coalesce(${accrued.total}, 0) - coalesce(${collected.total}, 0))::numeric(14,2)::text
-      end`,
+      aidatBalance: aidatBalance(accrued, collected),
     })
     .from(memberTable)
     .leftJoin(companyTable, eq(memberTable.companyId, companyTable.id))
@@ -260,6 +277,174 @@ async function listMembers() {
       memberCount: memberCount ?? 0,
     },
   }));
+}
+
+/** "3,1,2": the listed members' ids in the list's order */
+const exportFormSchema = z.object({
+  ids: z
+    .string()
+    .regex(/^(\d{1,10}(,\d{1,10})*)?$/, "Geçersiz üye listesi")
+    .transform((text) => (text ? text.split(",").map(Number) : []))
+    .refine((ids) => ids.length <= MAX_EXPORT_MEMBERS, "Çok fazla üye seçildi"),
+});
+
+const MAX_EXPORT_MEMBERS = 20_000;
+
+/**
+ * The given members with everything stored about them and their company,
+ * the TC number in full, in the order of `ids` (unknown ids are skipped).
+ * Files (photo, logo, documents) aren't data a sheet can hold.
+ */
+async function selectMembersForExport(ids: number[]) {
+  if (ids.length === 0) return [];
+  const accrued = aidatAccrued();
+  const collected = aidatCollected();
+  const rows = await db
+    .select({
+      id: memberTable.id,
+      firstName: memberTable.firstName,
+      lastName: memberTable.lastName,
+      status: memberTable.status,
+      companyRole: memberTable.companyRole,
+      mobilePhone: memberTable.mobilePhone,
+      email: memberTable.email,
+      memberLoginDate: memberTable.memberLoginDate,
+      birthDate: memberTable.birthDate,
+      birthPlace: memberTable.birthPlace,
+      nationalId: memberTable.nationalId,
+      gender: memberTable.gender,
+      education: memberTable.education,
+      referenceName: memberTable.referenceName,
+      otherAssociations: memberTable.otherAssociations,
+      poPositiveCardNo: memberTable.poPositiveCardNo,
+      notes: memberTable.notes,
+      rejectionNote: memberTable.rejectionNote,
+      createdAt: memberTable.createdAt,
+      consentedAt: memberTable.consentedAt,
+      aidatBalance: aidatBalance(accrued, collected),
+      companyTitle: companyTable.title,
+      sectorName: sectorTable.name,
+      companyPhone: companyTable.phone,
+      companyAddress: companyTable.address,
+      companyWebsite: companyTable.website,
+      companyFoundingDate: companyTable.foundingDate,
+      companyEmployeeCount: companyTable.employeeCount,
+      companyIntro: companyTable.companyIntro,
+    })
+    .from(memberTable)
+    .leftJoin(companyTable, eq(memberTable.companyId, companyTable.id))
+    .leftJoin(sectorTable, eq(companyTable.sectorId, sectorTable.id))
+    .leftJoin(accrued, eq(accrued.memberId, memberTable.id))
+    .leftJoin(collected, eq(collected.memberId, memberTable.id))
+    .where(inArray(memberTable.id, ids));
+
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+type ExportRow = Awaited<ReturnType<typeof selectMembersForExport>>[number];
+
+const EXPORT_GENDER_LABELS = { male: "Erkek", female: "Kadın" } as const;
+
+const EXPORT_COLUMNS: {
+  title: string;
+  width: number;
+  cell: (row: ExportRow) => CellObject | string | null;
+}[] = [
+  { title: "Adı", width: 16, cell: (row) => row.firstName },
+  { title: "Soyadı", width: 16, cell: (row) => row.lastName },
+  {
+    title: "Durum",
+    width: 11,
+    cell: (row) => MEMBER_STATUS_LABELS[row.status],
+  },
+  { title: "Firma", width: 32, cell: (row) => row.companyTitle },
+  { title: "Görev", width: 16, cell: (row) => row.companyRole },
+  { title: "Sektör", width: 20, cell: (row) => row.sectorName },
+  { title: "Cep Telefonu", width: 16, cell: (row) => row.mobilePhone },
+  { title: "E-posta", width: 28, cell: (row) => row.email },
+  {
+    title: "Üye Giriş Tarihi",
+    width: 14,
+    cell: (row) => row.memberLoginDate && dateCell(row.memberLoginDate),
+  },
+  {
+    title: "Aidat",
+    width: 14,
+    cell: (row) => row.aidatBalance && amountCell(row.aidatBalance),
+  },
+  {
+    title: "Doğum Tarihi",
+    width: 13,
+    cell: (row) => row.birthDate && dateCell(row.birthDate),
+  },
+  { title: "Doğum Yeri", width: 14, cell: (row) => row.birthPlace },
+  // text, so Excel keeps all 11 digits as typed
+  { title: "TC Kimlik No", width: 14, cell: (row) => row.nationalId },
+  {
+    title: "Cinsiyet",
+    width: 10,
+    cell: (row) => row.gender && EXPORT_GENDER_LABELS[row.gender],
+  },
+  { title: "Eğitim Durumu", width: 16, cell: (row) => row.education },
+  { title: "Referans", width: 18, cell: (row) => row.referenceName },
+  {
+    title: "Dernek, meslek grupları",
+    width: 28,
+    cell: (row) => row.otherAssociations,
+  },
+  {
+    title: "PO Positive Card No",
+    width: 20,
+    cell: (row) => row.poPositiveCardNo,
+  },
+  { title: "Notlar", width: 40, cell: (row) => row.notes },
+  { title: "Ret Notu", width: 32, cell: (row) => row.rejectionNote },
+  {
+    title: "Başvuru Tarihi",
+    width: 14,
+    cell: (row) => dateCell(todayInIstanbul(row.createdAt)),
+  },
+  {
+    title: "Açık Rıza Onayı",
+    width: 14,
+    cell: (row) =>
+      row.consentedAt && dateCell(todayInIstanbul(row.consentedAt)),
+  },
+  { title: "Firma Telefonu", width: 16, cell: (row) => row.companyPhone },
+  { title: "Firma Adresi", width: 40, cell: (row) => row.companyAddress },
+  { title: "Web Sitesi", width: 24, cell: (row) => row.companyWebsite },
+  {
+    title: "Kuruluş Tarihi",
+    width: 14,
+    cell: (row) => row.companyFoundingDate && dateCell(row.companyFoundingDate),
+  },
+  {
+    title: "Çalışan Sayısı",
+    width: 14,
+    cell: (row) =>
+      row.companyEmployeeCount === null
+        ? null
+        : { value: row.companyEmployeeCount, type: Number },
+  },
+  { title: "Firma Tanıtımı", width: 40, cell: (row) => row.companyIntro },
+];
+
+/** The Üyeler list as an .xlsx, one row per member with their company */
+function membersWorkbook(rows: ExportRow[]) {
+  return writeXlsxFile(
+    [
+      EXPORT_COLUMNS.map((column) => header(column.title)),
+      ...rows.map((row) =>
+        EXPORT_COLUMNS.map((column) => column.cell(row) || null),
+      ),
+    ],
+    {
+      sheet: "Üyeler",
+      stickyRowsCount: 1,
+      columns: EXPORT_COLUMNS.map(({ width }) => ({ width })),
+    },
+  ).toBuffer();
 }
 
 /**
@@ -676,6 +861,17 @@ async function applyDecision(
 
 export const membersRoute = new Hono<AppEnv>()
   .get("/", async (c) => c.json(await listMembers()))
+  // The list filters in the browser, so the page posts the ids it lists, in
+  // its order. A plain form post: the browser saves the attachment itself
+  .post(
+    "/export",
+    zValidator("form", exportFormSchema, respondWithFirstIssue),
+    async (c) => {
+      const { ids } = c.req.valid("form");
+      const rows = await selectMembersForExport(ids);
+      return xlsxResponse(c, await membersWorkbook(rows), "uyeler");
+    },
+  )
   .get(
     "/by-representative/:id",
     zValidator("param", idParamSchema, respondWithFirstIssue),

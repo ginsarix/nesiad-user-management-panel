@@ -11,6 +11,12 @@ import type {
 import type { MemberDecisionInput } from "../zod-schemas/member-decision";
 import { throwResponseError } from "./errors";
 
+/**
+ * Where the Excel download of the listed members is. The list filters in the
+ * browser, so the page posts their ids (`ids`, comma-separated) in a plain form
+ */
+export const MEMBERS_EXPORT_URL = "/api/members/export";
+
 export function logoUrl(filename: string) {
   return `/api/files/${encodeURIComponent(filename)}`;
 }

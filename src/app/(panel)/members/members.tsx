@@ -12,7 +12,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { Plus, SearchIcon } from "lucide-react";
+import { FileSpreadsheet, Plus, SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -32,7 +32,11 @@ import {
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { usePersistedColumnVisibility } from "@/hooks/use-persisted-column-visibility";
 import { membershipYears, todayInIstanbul } from "@/lib/dates";
-import { getMembers, type MemberListItem } from "@/lib/fetches/member";
+import {
+  getMembers,
+  MEMBERS_EXPORT_URL,
+  type MemberListItem,
+} from "@/lib/fetches/member";
 import { getSectors, type Sector } from "@/lib/fetches/sector";
 import { rememberListSearch } from "@/lib/list-href";
 import type { MemberStatus } from "@/lib/member-status";
@@ -534,6 +538,24 @@ export function Members({
         {!applicationView && (
           <ColumnToggle columns={table.getAllLeafColumns()} />
         )}
+        {/* every listed member, in the list's order, with all their data
+            (not just the visible columns); the browser saves the file */}
+        <form method="post" action={MEMBERS_EXPORT_URL}>
+          <input
+            type="hidden"
+            name="ids"
+            value={rows.map((row) => row.original.id).join(",")}
+          />
+          {/* styled exactly like the other pages' "Excel'e aktar" links */}
+          <button
+            type="submit"
+            disabled={rows.length === 0}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <FileSpreadsheet />
+            Excel'e aktar
+          </button>
+        </form>
         <Link href="/members/new" className={buttonVariants()}>
           <Plus />
           Üye Ekle
