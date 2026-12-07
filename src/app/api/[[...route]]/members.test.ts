@@ -18,6 +18,7 @@ import {
   supervisoryBoardTable,
 } from "@/db/schema";
 import { getApplicationNoticeSettings } from "@/lib/application-notice-settings";
+import { todayInIstanbul } from "@/lib/dates";
 import { deleteFile, readStoredFile } from "@/lib/file-storage";
 import type { NetgsmClient } from "@/lib/sms/netgsm";
 import { fillTemplate } from "@/lib/sms/templates";
@@ -2021,5 +2022,32 @@ describe("POST /api/members/export", () => {
 
   it("refuses ids that aren't a list of numbers", async () => {
     expect((await exportIds("1,abc")).status).toBe(400);
+  });
+});
+
+describe("GET /api/members/:id/export", () => {
+  it("exports the one member in a file named after them", async () => {
+    const member = await insertMember({
+      firstName: "__test__ Ayşe",
+      lastName: "Işık/Çelik",
+    });
+
+    const res = await membersRoute.request(`/${member.id}/export`);
+    expect(res.status).toBe(200);
+    const name = `__test__ Ayşe Işık Çelik ${todayInIstanbul()}.xlsx`;
+    expect(res.headers.get("Content-Disposition")).toBe(
+      `attachment; filename="test-ayse-isik-celik-${todayInIstanbul()}.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}`,
+    );
+
+    const [head, ...data] = await readSheet(
+      Buffer.from(await res.arrayBuffer()),
+    );
+    expect(head[0]).toBe("Adı");
+    expect(data).toHaveLength(1);
+    expect(data[0][head.indexOf("Soyadı")]).toBe("Işık/Çelik");
+  });
+
+  it("returns 404 for an unknown member", async () => {
+    expect((await membersRoute.request("/2147483000/export")).status).toBe(404);
   });
 });

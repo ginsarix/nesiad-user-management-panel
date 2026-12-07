@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, Pencil } from "lucide-react";
 import Link from "next/link";
 import { CollectionsSection } from "@/components/collections-section";
 import { formatDate, InfoFields, StatusTag } from "@/components/info-fields";
@@ -19,6 +19,7 @@ import {
   getMember,
   type MemberCompany,
   type MemberDetails as MemberDetailsData,
+  memberExportUrl,
 } from "@/lib/fetches/member";
 import { listHref } from "@/lib/list-href";
 import { isEstablished, MEMBER_STATUS_LABELS } from "@/lib/member-status";
@@ -86,6 +87,15 @@ export function MemberDetails({ id }: { id: number }) {
                 <Pencil />
                 Düzenle
               </Link>
+              {/* the same columns as the Üyeler list's export, in a file
+                  named after the member */}
+              <a
+                href={memberExportUrl(member.id)}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                <FileSpreadsheet />
+                Excel'e aktar
+              </a>
               <DeleteMemberButton member={member} />
             </div>
           </div>

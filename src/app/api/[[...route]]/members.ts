@@ -66,7 +66,13 @@ import {
 } from "./company-writes";
 import { FOREIGN_KEY_VIOLATION, pgErrorCode } from "./db-errors";
 import { type AppEnv, actorOf } from "./env";
-import { amountCell, dateCell, header, xlsxResponse } from "./excel";
+import {
+  amountCell,
+  dateCell,
+  header,
+  memberXlsxResponse,
+  xlsxResponse,
+} from "./excel";
 import {
   LOGO_ORIGINAL_ALONE_ERROR,
   logoChangeSide,
@@ -893,6 +899,20 @@ export const membersRoute = new Hono<AppEnv>()
       const member = await loadMemberDetail(id);
       if (!member) return c.json({ error: MEMBER_NOT_FOUND_ERROR }, 404);
       return c.json(member, 200);
+    },
+  )
+  .get(
+    "/:id/export",
+    zValidator("param", idParamSchema, respondWithFirstIssue),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const [row] = await selectMembersForExport([id]);
+      if (!row) return c.json({ error: MEMBER_NOT_FOUND_ERROR }, 404);
+      return memberXlsxResponse(
+        c,
+        await membersWorkbook([row]),
+        memberName(row),
+      );
     },
   )
   .get(

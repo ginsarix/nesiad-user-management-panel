@@ -17,6 +17,11 @@ import { throwResponseError } from "./errors";
  */
 export const MEMBERS_EXPORT_URL = "/api/members/export";
 
+/** One member's Excel file, named after them */
+export function memberExportUrl(id: number) {
+  return `/api/members/${id}/export`;
+}
+
 export function logoUrl(filename: string) {
   return `/api/files/${encodeURIComponent(filename)}`;
 }
