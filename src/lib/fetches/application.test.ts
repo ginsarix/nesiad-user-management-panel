@@ -13,6 +13,7 @@ const values: ApplicationUpload = {
   nationalId: "10000000146",
   gender: "female",
   education: "Lisans",
+  departmentOrProfession: "",
   mobilePhone: "05321234567",
   email: "ayse@example.com",
   title: "__test__ Firma",

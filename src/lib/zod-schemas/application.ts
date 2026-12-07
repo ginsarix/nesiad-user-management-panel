@@ -35,14 +35,18 @@ function looksLikeLink(value: string) {
 }
 
 /** A required one-line field: every run of whitespace becomes one space */
-function singleLine(label: string, max: number, options?: { noLinks?: true }) {
+function singleLine(
+  label: string,
+  max: number,
+  options?: { noLinks?: true; optional?: true },
+) {
   return z
     .string()
     .transform(collapseWhitespace)
     .pipe(
       z
         .string()
-        .min(1, `${label} boş olamaz`)
+        .min(options?.optional ? 0 : 1, `${label} boş olamaz`)
         .max(max, `${label} en fazla ${max} karakter olabilir`)
         .refine((v) => !CONTROL_IN_LINE.test(v), controlMessage(label))
         .refine(
@@ -171,6 +175,9 @@ const sharedFields = {
   lastName: singleLine("Soyad", 100, { noLinks: true }),
   birthPlace: singleLine("Doğum yeri", 100),
   education: educationSchema,
+  departmentOrProfession: singleLine("Mezun olunan bölüm / Meslek", 200, {
+    optional: true,
+  }),
   title: singleLine("Firma adı", 200, { noLinks: true }),
   companyRole: singleLine("Görev ve ünvan", 200),
   address: multiLine("İş adresi", 1000),
@@ -204,6 +211,9 @@ export const applicationApiSchema = z.object({
   nationalId: sharedFields.nationalId,
   gender: sharedFields.gender.pipe(z.enum(["male", "female"])),
   education: sharedFields.education,
+  departmentOrProfession: sharedFields.departmentOrProfession
+    .optional()
+    .transform((v) => v || null),
   mobilePhone: sharedFields.mobilePhone,
   email: sharedFields.email,
 
@@ -242,6 +252,7 @@ export const applicationFormSchema = z.object({
   nationalId: sharedFields.nationalId,
   gender: sharedFields.gender,
   education: sharedFields.education,
+  departmentOrProfession: sharedFields.departmentOrProfession,
   mobilePhone: sharedFields.mobilePhone,
   email: sharedFields.email,
 

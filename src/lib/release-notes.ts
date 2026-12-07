@@ -66,6 +66,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
         type: "changed",
         text: 'Üyeler sayfasındaki "Excel\'e aktar" düğmesi, Excel ve PDF seçenekleri olan "Dışa Aktar" menüsüne taşındı.',
       },
+      {
+        type: "new",
+        text: 'Üyelik başvuru formuna, Eğitim Durumu\'ndan sonra isteğe bağlı "Mezun olunan bölüm / Meslek" alanı eklendi; üye detay sayfasında, üye düzenleme formunda ve Excel/PDF aktarımlarında da yer alıyor.',
+      },
     ],
   },
   {

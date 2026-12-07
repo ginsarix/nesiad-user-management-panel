@@ -81,7 +81,8 @@ type TextName =
   | "employeeCount"
   | "phone"
   | "website"
-  | "referenceName";
+  | "referenceName"
+  | "departmentOrProfession";
 
 function TextField({
   form,
@@ -237,6 +238,12 @@ export function PersonalStep({ form }: { form: Form }) {
       />
       <TextField
         form={form}
+        name="departmentOrProfession"
+        label="Mezun olunan bölüm / Meslek"
+        required={false}
+      />
+      <TextField
+        form={form}
         name="mobilePhone"
         label="Cep Telefonu"
         type="tel"
@@ -250,7 +257,6 @@ export function PersonalStep({ form }: { form: Form }) {
         type="email"
         inputMode="email"
         autoComplete="email"
-        className="sm:col-span-2"
       />
     </div>
   );

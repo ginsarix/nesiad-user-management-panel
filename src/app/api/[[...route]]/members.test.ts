@@ -1391,6 +1391,7 @@ describe("applicant fields", () => {
     await patchMember(body.id, {
       birthPlace: "Nevşehir-Gizli",
       referenceName: "Gizli Referans",
+      departmentOrProfession: "Gizli Bölüm",
       nationalId: TC,
       email: "acik@ornek.com",
     });
@@ -1400,11 +1401,13 @@ describe("applicant fields", () => {
       { label: "E-posta", from: "—", to: "acik@ornek.com" },
       { label: "Doğum Yeri", from: "—", to: "•••" },
       { label: "TC Kimlik No", from: "—", to: "•••" },
+      { label: "Mezun olunan bölüm / Meslek", from: "—", to: "•••" },
       { label: "Referans", from: "—", to: "•••" },
     ]);
     const json = JSON.stringify(entry);
     expect(json).not.toContain("Nevşehir-Gizli");
     expect(json).not.toContain("Gizli Referans");
+    expect(json).not.toContain("Gizli Bölüm");
     expect(json).not.toContain(TC);
   });
 
@@ -1971,6 +1974,7 @@ describe("POST /api/members/export", () => {
       companyRole: "Müdür",
       nationalId: "01234567890",
       gender: "female",
+      departmentOrProfession: "İnşaat Mühendisliği",
       birthDate: "1980-01-02",
       photo: "photo.jpg",
       identityDocument: "kimlik.pdf",
@@ -2001,6 +2005,9 @@ describe("POST /api/members/export", () => {
     expect(row[column("Sektör")]).toBe(sector.name);
     expect(row[column("TC Kimlik No")]).toBe("01234567890");
     expect(row[column("Cinsiyet")]).toBe("Kadın");
+    expect(row[column("Mezun olunan bölüm / Meslek")]).toBe(
+      "İnşaat Mühendisliği",
+    );
     expect(row[column("Doğum Tarihi")]).toEqual(
       new Date("1980-01-02T00:00:00Z"),
     );

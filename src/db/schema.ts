@@ -439,6 +439,8 @@ export const memberTable = pgTable(
     // never returned by the list or detail API, and never written to the audit log
     nationalId: text("national_id"),
     education: text(),
+    /** "Mezun olunan bölüm / Meslek", optional on the application form */
+    departmentOrProfession: text("department_or_profession"),
     otherAssociations: text("other_associations"),
     /** @deprecated dropped by the cleanup PR */
     legacyCompanyIntro: text("company_intro"),

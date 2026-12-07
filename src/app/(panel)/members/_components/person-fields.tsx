@@ -169,6 +169,11 @@ export function PersonFields({
         />
 
         <TextField form={form} name="education" label="Eğitim Durumu" />
+        <TextField
+          form={form}
+          name="departmentOrProfession"
+          label="Mezun olunan bölüm / Meslek"
+        />
         <TextField form={form} name="referenceName" label="Referans" />
 
         <DocumentFormField

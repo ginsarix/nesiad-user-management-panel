@@ -48,6 +48,10 @@ export function ApplicationSection({ member }: { member: MemberDetails }) {
       value: member.gender ? GENDER_LABELS[member.gender] : null,
     },
     { label: "Eğitim Durumu", value: member.education },
+    {
+      label: "Mezun olunan bölüm / Meslek",
+      value: member.departmentOrProfession,
+    },
     { label: "Referans", value: member.referenceName },
     { label: "Dernek, meslek grupları", value: member.otherAssociations },
     {

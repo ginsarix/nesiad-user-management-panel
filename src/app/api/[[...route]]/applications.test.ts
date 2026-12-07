@@ -196,7 +196,12 @@ describe("POST /api/applications", () => {
   it("creates a candidate with its files", async () => {
     const title = newTitle();
 
-    const res = await submit(fields(title, { otherAssociations: "  " }));
+    const res = await submit(
+      fields(title, {
+        otherAssociations: "  ",
+        departmentOrProfession: "İnşaat Mühendisliği",
+      }),
+    );
 
     expect(res.status).toBe(201);
     const member = await mustFindByTitle(title);
@@ -214,6 +219,7 @@ describe("POST /api/applications", () => {
       companyRole: "Başkan",
       referenceName: "Mehmet Demir",
       otherAssociations: null,
+      departmentOrProfession: "İnşaat Mühendisliği",
     });
     expect(member.company).toMatchObject({
       title,

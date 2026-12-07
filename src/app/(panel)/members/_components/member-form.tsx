@@ -56,6 +56,7 @@ function defaultValuesOf(member?: MemberDetails): MemberFormInput {
     // the stored number is never sent to the browser; blank keeps it
     nationalId: "",
     education: member?.education ?? "",
+    departmentOrProfession: member?.departmentOrProfession ?? "",
     otherAssociations: member?.otherAssociations ?? "",
     gender: member?.gender ?? "",
     referenceName: member?.referenceName ?? "",

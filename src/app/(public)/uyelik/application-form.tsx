@@ -31,6 +31,7 @@ const DEFAULT_VALUES: ApplicationFormInput = {
   nationalId: "",
   gender: "",
   education: "",
+  departmentOrProfession: "",
   mobilePhone: "",
   email: "",
   title: "",

@@ -28,6 +28,7 @@ const validFormValues = {
   companyIntro: "Firmamız 1990'dan beri Nevşehir'de üretim yapar. ".repeat(25),
   referenceName: "Mehmet Demir",
   otherAssociations: "",
+  departmentOrProfession: "",
   logo: png(),
   identityDocument: png(),
   activityDocument: png(),
@@ -41,7 +42,7 @@ describe("applicationFormSchema", () => {
     expect(applicationFormSchema.safeParse(validFormValues).success).toBe(true);
   });
 
-  it("requires everything except otherAssociations", () => {
+  it("requires everything except otherAssociations and departmentOrProfession", () => {
     const blank = {
       ...validFormValues,
       firstName: "",
@@ -74,7 +75,12 @@ describe("applicationFormSchema", () => {
 
     expect([...failed].sort()).toEqual(
       Object.keys(blank)
-        .filter((key) => key !== "otherAssociations" && key !== "leaveBlank")
+        .filter(
+          (key) =>
+            key !== "otherAssociations" &&
+            key !== "departmentOrProfession" &&
+            key !== "leaveBlank",
+        )
         .sort(),
     );
   });
@@ -216,7 +222,26 @@ describe("applicationApiSchema", () => {
       employeeCount: 12,
       website: "https://ornek.com",
       otherAssociations: null,
+      departmentOrProfession: null,
     });
+  });
+
+  it("keeps a typed bölüm / meslek, with its spaces collapsed", () => {
+    const result = applicationApiSchema.safeParse({
+      ...apiValues,
+      departmentOrProfession: "  İnşaat   Mühendisliği ",
+    });
+    expect(result.data?.departmentOrProfession).toBe("İnşaat Mühendisliği");
+  });
+
+  it("refuses a bölüm / meslek longer than 200 characters", () => {
+    const result = applicationApiSchema.safeParse({
+      ...apiValues,
+      departmentOrProfession: "a".repeat(201),
+    });
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+      "Mezun olunan bölüm / Meslek en fazla 200 karakter olabilir",
+    ]);
   });
 
   it("reports the failing field first", () => {

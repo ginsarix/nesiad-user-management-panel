@@ -16,6 +16,7 @@ export const APPLICATION_STEPS: readonly {
       "nationalId",
       "gender",
       "education",
+      "departmentOrProfession",
       "mobilePhone",
       "email",
     ],

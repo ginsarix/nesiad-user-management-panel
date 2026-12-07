@@ -21,6 +21,7 @@ function values(overrides: Partial<MemberFormInput> = {}): MemberFormInput {
     birthPlace: "",
     nationalId: "",
     education: "",
+    departmentOrProfession: "",
     otherAssociations: "",
     gender: "",
     referenceName: "",

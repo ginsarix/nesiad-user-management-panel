@@ -123,6 +123,7 @@ const applicantAuditLabels: Record<string, string> = {
   birthPlace: "Doğum Yeri",
   nationalId: "TC Kimlik No",
   education: "Eğitim Durumu",
+  departmentOrProfession: "Mezun olunan bölüm / Meslek",
   otherAssociations: "Dernek, meslek grupları",
   gender: "Cinsiyet",
   referenceName: "Referans",
@@ -161,6 +162,7 @@ const listColumns = {
 const applicantColumns = {
   birthPlace: memberTable.birthPlace,
   education: memberTable.education,
+  departmentOrProfession: memberTable.departmentOrProfession,
   otherAssociations: memberTable.otherAssociations,
   gender: memberTable.gender,
   referenceName: memberTable.referenceName,
@@ -319,6 +321,7 @@ async function selectMembersForExport(ids: number[]) {
       nationalId: memberTable.nationalId,
       gender: memberTable.gender,
       education: memberTable.education,
+      departmentOrProfession: memberTable.departmentOrProfession,
       referenceName: memberTable.referenceName,
       otherAssociations: memberTable.otherAssociations,
       poPositiveCardNo: memberTable.poPositiveCardNo,
@@ -449,6 +452,12 @@ const EXPORT_FIELDS: {
     width: 16,
     section: "Kişi",
     value: (row) => row.education,
+  },
+  {
+    title: "Mezun olunan bölüm / Meslek",
+    width: 24,
+    section: "Kişi",
+    value: (row) => row.departmentOrProfession,
   },
   {
     title: "Referans",
