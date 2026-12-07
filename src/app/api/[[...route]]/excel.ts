@@ -1,10 +1,6 @@
 import type { Context } from "hono";
 import type { CellObject } from "write-excel-file/node";
-import { todayInIstanbul } from "@/lib/dates";
-import { foldTr } from "@/lib/turkish";
-
-const XLSX_TYPE =
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+import { datedFileName, downloadResponse } from "./download";
 
 /** TL with two decimals; Excel applies the viewer's separators */
 export const AMOUNT_FORMAT = '#,##0.00 "₺"';
@@ -34,39 +30,5 @@ export function xlsxResponse(
   buffer: Buffer,
   baseName: "odemeler" | "cariler" | "tahsilatlar" | "uyeler",
 ) {
-  return xlsxFileResponse(c, buffer, `${baseName}-${todayInIstanbul()}.xlsx`);
-}
-
-/** One member's file, named after them: "Ayşe Işık 2026-11-10.xlsx" */
-export function memberXlsxResponse(c: Context, buffer: Buffer, name: string) {
-  // characters Windows or macOS refuse in a file name
-  const safe = name
-    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return xlsxFileResponse(
-    c,
-    buffer,
-    `${safe || "uye"} ${todayInIstanbul()}.xlsx`,
-  );
-}
-
-/**
- * Turkish letters go in `filename*` (UTF-8), with an ASCII `filename`
- * ("ayse-isik-2026-11-10.xlsx") for clients that don't read it
- */
-function xlsxFileResponse(c: Context, buffer: Buffer, fileName: string) {
-  const ascii = /^[\x20-\x7e]+$/.test(fileName);
-  const fallback = ascii
-    ? fileName
-    : foldTr(fileName)
-        .replace(/[^a-z0-9.-]+/g, "-")
-        .replace(/^-+/, "");
-  return c.body(new Uint8Array(buffer), 200, {
-    "Content-Type": XLSX_TYPE,
-    "Content-Disposition": ascii
-      ? `attachment; filename="${fileName}"`
-      : `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
-    "Cache-Control": "no-store",
-  });
+  return downloadResponse(c, buffer, datedFileName(baseName, "xlsx"));
 }

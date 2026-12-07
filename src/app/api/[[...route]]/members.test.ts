@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { unzipSync } from "fflate";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { readSheet } from "read-excel-file/node";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
@@ -2049,5 +2051,119 @@ describe("GET /api/members/:id/export", () => {
 
   it("returns 404 for an unknown member", async () => {
     expect((await membersRoute.request("/2147483000/export")).status).toBe(404);
+  });
+});
+
+/** All the text on a PDF's pages, one string per page */
+async function pdfPages(bytes: Uint8Array) {
+  const pdf = await getDocument({ data: new Uint8Array(bytes) }).promise;
+  const pages: string[] = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const content = await (await pdf.getPage(n)).getTextContent();
+    pages.push(
+      content.items.map((item) => ("str" in item ? item.str : "")).join(" "),
+    );
+  }
+  return pages;
+}
+
+describe("GET /api/members/:id/export-pdf", () => {
+  it("exports the member's fields by section, in Turkish letters", async () => {
+    const company = await insertCompany("__test__ PDF Şirketi", {
+      address: "Nevşehir Merkez",
+    });
+    const member = await insertMember({
+      firstName: "__test__ Gülşen",
+      lastName: "İnceoğlu",
+      companyId: company.id,
+      companyRole: "Müdür",
+      nationalId: "01234567890",
+      birthDate: "1980-01-02",
+      notes: "Uzun bir not. ".repeat(400),
+    });
+
+    const res = await membersRoute.request(`/${member.id}/export-pdf`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/pdf");
+    expect(res.headers.get("Content-Disposition")).toContain(
+      `filename*=UTF-8''${encodeURIComponent(`__test__ Gülşen İnceoğlu ${todayInIstanbul()}.pdf`)}`,
+    );
+
+    const pages = await pdfPages(new Uint8Array(await res.arrayBuffer()));
+    // the long note runs onto more pages, each with its footer
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages.at(-1)).toContain(`Sayfa ${pages.length} / ${pages.length}`);
+    const text = pages.join(" ");
+    for (const expected of [
+      "__test__ Gülşen İnceoğlu",
+      "__test__ PDF Şirketi · Müdür",
+      "Üyelik",
+      "Kişi",
+      "Firma",
+      "Başvuru",
+      "01234567890",
+      "02.01.1980",
+      "Nevşehir Merkez",
+    ]) {
+      expect(text).toContain(expected);
+    }
+  });
+
+  it("leaves out the Firma section for a member with no company", async () => {
+    const member = await insertMember({
+      firstName: "__test__ Firmasız",
+      lastName: "Üye",
+    });
+    const res = await membersRoute.request(`/${member.id}/export-pdf`);
+    const text = (await pdfPages(new Uint8Array(await res.arrayBuffer()))).join(
+      " ",
+    );
+    expect(text).toContain("Kişi");
+    expect(text).not.toContain("Firma Adresi");
+  });
+
+  it("returns 404 for an unknown member", async () => {
+    expect((await membersRoute.request("/2147483000/export-pdf")).status).toBe(
+      404,
+    );
+  });
+});
+
+describe("POST /api/members/export-pdf", () => {
+  it("zips one PDF per member, named after them", async () => {
+    const first = await insertMember({
+      firstName: "__test__ Zip",
+      lastName: "Aynı",
+    });
+    const second = await insertMember({
+      firstName: "__test__ Zip",
+      lastName: "Aynı",
+    });
+    const third = await insertMember({
+      firstName: "__test__ Zip",
+      lastName: "Başka",
+    });
+
+    const res = await membersRoute.request("/export-pdf", {
+      method: "POST",
+      body: new URLSearchParams({
+        ids: `${third.id},${first.id},${second.id}`,
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/zip");
+    expect(res.headers.get("Content-Disposition")).toBe(
+      `attachment; filename="uyeler-${todayInIstanbul()}.zip"`,
+    );
+
+    const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+    const today = todayInIstanbul();
+    expect(Object.keys(files)).toEqual([
+      `__test__ Zip Başka ${today}.pdf`,
+      `__test__ Zip Aynı ${today}.pdf`,
+      `__test__ Zip Aynı ${today} (2).pdf`,
+    ]);
+    const pages = await pdfPages(files[`__test__ Zip Başka ${today}.pdf`]);
+    expect(pages[0]).toContain("__test__ Zip Başka");
   });
 });

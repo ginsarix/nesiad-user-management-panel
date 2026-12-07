@@ -12,11 +12,12 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { FileSpreadsheet, Plus, SearchIcon } from "lucide-react";
+import { Plus, SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ColumnToggle } from "@/components/column-toggle";
+import { ExportMenu } from "@/components/export-menu";
 import { formatDate, orDash, StatusTag } from "@/components/info-fields";
 import { MemberAvatar as PersonAvatar } from "@/components/member-avatar";
 import { SortableTableHeader } from "@/components/sortable-table-header";
@@ -34,7 +35,7 @@ import { usePersistedColumnVisibility } from "@/hooks/use-persisted-column-visib
 import { membershipYears, todayInIstanbul } from "@/lib/dates";
 import {
   getMembers,
-  MEMBERS_EXPORT_URL,
+  MEMBERS_EXPORT_URLS,
   type MemberListItem,
 } from "@/lib/fetches/member";
 import { getSectors, type Sector } from "@/lib/fetches/sector";
@@ -539,23 +540,12 @@ export function Members({
           <ColumnToggle columns={table.getAllLeafColumns()} />
         )}
         {/* every listed member, in the list's order, with all their data
-            (not just the visible columns); the browser saves the file */}
-        <form method="post" action={MEMBERS_EXPORT_URL}>
-          <input
-            type="hidden"
-            name="ids"
-            value={rows.map((row) => row.original.id).join(",")}
-          />
-          {/* styled exactly like the other pages' "Excel'e aktar" links */}
-          <button
-            type="submit"
-            disabled={rows.length === 0}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            <FileSpreadsheet />
-            Excel'e aktar
-          </button>
-        </form>
+            (not just the visible columns): one sheet, or one PDF each */}
+        <ExportMenu
+          urls={MEMBERS_EXPORT_URLS}
+          postFields={{ ids: rows.map((row) => row.original.id).join(",") }}
+          disabled={rows.length === 0}
+        />
         <Link href="/members/new" className={buttonVariants()}>
           <Plus />
           Üye Ekle

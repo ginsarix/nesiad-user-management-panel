@@ -56,7 +56,15 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
     entries: [
       {
         type: "new",
-        text: 'Üye detay sayfasına "Excel\'e aktar" düğmesi eklendi; üyenin tüm üye ve firma bilgilerini Üyeler sayfasındaki aktarımla aynı biçimde, üyenin adıyla adlandırılmış bir dosyaya indirir.',
+        text: 'Üye detay sayfasına "Dışa Aktar" menüsü eklendi; üyenin tüm üye ve firma bilgilerini Excel veya PDF olarak, üyenin adıyla adlandırılmış bir dosyaya indirir.',
+      },
+      {
+        type: "new",
+        text: 'Üyeler sayfasında "Dışa Aktar" menüsünden PDF seçildiğinde listedeki her üye için ayrı bir PDF, tek bir ZIP dosyası içinde indirilir.',
+      },
+      {
+        type: "changed",
+        text: 'Üyeler sayfasındaki "Excel\'e aktar" düğmesi, Excel ve PDF seçenekleri olan "Dışa Aktar" menüsüne taşındı.',
       },
     ],
   },

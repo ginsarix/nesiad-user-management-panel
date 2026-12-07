@@ -1,5 +1,6 @@
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { zipSync } from "fflate";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import writeXlsxFile, { type CellObject } from "write-excel-file/node";
@@ -29,8 +30,8 @@ import {
   diffRedacted,
   formatAudit,
 } from "@/lib/audit-diff";
-import { todayInIstanbul } from "@/lib/dates";
-import { deleteFiles } from "@/lib/file-storage";
+import { isoToDisplay, todayInIstanbul } from "@/lib/dates";
+import { deleteFiles, readStoredFile } from "@/lib/file-storage";
 import { memberName } from "@/lib/member-name";
 import {
   hasMemberRecords,
@@ -42,6 +43,7 @@ import {
   MEMBER_STATUS_LABELS,
   type MemberStatus,
 } from "@/lib/member-status";
+import { formatAmount } from "@/lib/money";
 import { maskNationalId } from "@/lib/national-id";
 import { NOTICE_OUTCOME_LABELS } from "@/lib/notice-outcome";
 import { AIDAT_NAME_KEY } from "@/lib/parameters";
@@ -65,14 +67,9 @@ import {
   sectorName,
 } from "./company-writes";
 import { FOREIGN_KEY_VIOLATION, pgErrorCode } from "./db-errors";
+import { datedFileName, downloadResponse, memberFileName } from "./download";
 import { type AppEnv, actorOf } from "./env";
-import {
-  amountCell,
-  dateCell,
-  header,
-  memberXlsxResponse,
-  xlsxResponse,
-} from "./excel";
+import { amountCell, dateCell, header, xlsxResponse } from "./excel";
 import {
   LOGO_ORIGINAL_ALONE_ERROR,
   logoChangeSide,
@@ -91,6 +88,7 @@ import {
   selectMemberOrganizations,
   syncMemberOrganizations,
 } from "./member-organizations";
+import { memberPdf } from "./member-pdf";
 import { idParamSchema, respondWithFirstIssue } from "./validation";
 
 const MEMBER_NOT_FOUND_ERROR = "Üye bulunamadı";
@@ -299,7 +297,8 @@ const MAX_EXPORT_MEMBERS = 20_000;
 /**
  * The given members with everything stored about them and their company,
  * the TC number in full, in the order of `ids` (unknown ids are skipped).
- * Files (photo, logo, documents) aren't data a sheet can hold.
+ * Of the files only the photo is read (for the PDF); the logo and
+ * documents aren't exported.
  */
 async function selectMembersForExport(ids: number[]) {
   if (ids.length === 0) return [];
@@ -327,6 +326,7 @@ async function selectMembersForExport(ids: number[]) {
       rejectionNote: memberTable.rejectionNote,
       createdAt: memberTable.createdAt,
       consentedAt: memberTable.consentedAt,
+      photo: memberTable.photo,
       aidatBalance: aidatBalance(accrued, collected),
       companyTitle: companyTable.title,
       sectorName: sectorTable.name,
@@ -352,105 +352,250 @@ type ExportRow = Awaited<ReturnType<typeof selectMembersForExport>>[number];
 
 const EXPORT_GENDER_LABELS = { male: "Erkek", female: "Kadın" } as const;
 
-const EXPORT_COLUMNS: {
+/** A field's value, written as a typed cell in Excel and as text in the PDF */
+type ExportValue =
+  | string
+  | number
+  | { date: string }
+  | { amount: string }
+  | null;
+
+/** The PDF's sections, in order; Excel ignores them */
+const EXPORT_SECTIONS = ["Üyelik", "Kişi", "Firma", "Başvuru"] as const;
+
+/**
+ * Every exported field, in the Excel sheet's column order. The PDF shows
+ * the same fields grouped by `section`.
+ */
+const EXPORT_FIELDS: {
   title: string;
+  /** Excel column width */
   width: number;
-  cell: (row: ExportRow) => CellObject | string | null;
+  section: (typeof EXPORT_SECTIONS)[number];
+  value: (row: ExportRow) => ExportValue;
 }[] = [
-  { title: "Adı", width: 16, cell: (row) => row.firstName },
-  { title: "Soyadı", width: 16, cell: (row) => row.lastName },
+  { title: "Adı", width: 16, section: "Kişi", value: (row) => row.firstName },
+  { title: "Soyadı", width: 16, section: "Kişi", value: (row) => row.lastName },
   {
     title: "Durum",
     width: 11,
-    cell: (row) => MEMBER_STATUS_LABELS[row.status],
+    section: "Üyelik",
+    value: (row) => MEMBER_STATUS_LABELS[row.status],
   },
-  { title: "Firma", width: 32, cell: (row) => row.companyTitle },
-  { title: "Görev", width: 16, cell: (row) => row.companyRole },
-  { title: "Sektör", width: 20, cell: (row) => row.sectorName },
-  { title: "Cep Telefonu", width: 16, cell: (row) => row.mobilePhone },
-  { title: "E-posta", width: 28, cell: (row) => row.email },
+  {
+    title: "Firma",
+    width: 32,
+    section: "Firma",
+    value: (row) => row.companyTitle,
+  },
+  {
+    title: "Görev",
+    width: 16,
+    section: "Firma",
+    value: (row) => row.companyRole,
+  },
+  {
+    title: "Sektör",
+    width: 20,
+    section: "Firma",
+    value: (row) => row.sectorName,
+  },
+  {
+    title: "Cep Telefonu",
+    width: 16,
+    section: "Kişi",
+    value: (row) => row.mobilePhone,
+  },
+  { title: "E-posta", width: 28, section: "Kişi", value: (row) => row.email },
   {
     title: "Üye Giriş Tarihi",
     width: 14,
-    cell: (row) => row.memberLoginDate && dateCell(row.memberLoginDate),
+    section: "Üyelik",
+    value: (row) => row.memberLoginDate && { date: row.memberLoginDate },
   },
   {
     title: "Aidat",
     width: 14,
-    cell: (row) => row.aidatBalance && amountCell(row.aidatBalance),
+    section: "Üyelik",
+    value: (row) => row.aidatBalance && { amount: row.aidatBalance },
   },
   {
     title: "Doğum Tarihi",
     width: 13,
-    cell: (row) => row.birthDate && dateCell(row.birthDate),
+    section: "Kişi",
+    value: (row) => row.birthDate && { date: row.birthDate },
   },
-  { title: "Doğum Yeri", width: 14, cell: (row) => row.birthPlace },
+  {
+    title: "Doğum Yeri",
+    width: 14,
+    section: "Kişi",
+    value: (row) => row.birthPlace,
+  },
   // text, so Excel keeps all 11 digits as typed
-  { title: "TC Kimlik No", width: 14, cell: (row) => row.nationalId },
+  {
+    title: "TC Kimlik No",
+    width: 14,
+    section: "Kişi",
+    value: (row) => row.nationalId,
+  },
   {
     title: "Cinsiyet",
     width: 10,
-    cell: (row) => row.gender && EXPORT_GENDER_LABELS[row.gender],
+    section: "Kişi",
+    value: (row) => row.gender && EXPORT_GENDER_LABELS[row.gender],
   },
-  { title: "Eğitim Durumu", width: 16, cell: (row) => row.education },
-  { title: "Referans", width: 18, cell: (row) => row.referenceName },
+  {
+    title: "Eğitim Durumu",
+    width: 16,
+    section: "Kişi",
+    value: (row) => row.education,
+  },
+  {
+    title: "Referans",
+    width: 18,
+    section: "Başvuru",
+    value: (row) => row.referenceName,
+  },
   {
     title: "Dernek, meslek grupları",
     width: 28,
-    cell: (row) => row.otherAssociations,
+    section: "Başvuru",
+    value: (row) => row.otherAssociations,
   },
   {
     title: "PO Positive Card No",
     width: 20,
-    cell: (row) => row.poPositiveCardNo,
+    section: "Kişi",
+    value: (row) => row.poPositiveCardNo,
   },
-  { title: "Notlar", width: 40, cell: (row) => row.notes },
-  { title: "Ret Notu", width: 32, cell: (row) => row.rejectionNote },
+  { title: "Notlar", width: 40, section: "Kişi", value: (row) => row.notes },
+  {
+    title: "Ret Notu",
+    width: 32,
+    section: "Başvuru",
+    value: (row) => row.rejectionNote,
+  },
   {
     title: "Başvuru Tarihi",
     width: 14,
-    cell: (row) => dateCell(todayInIstanbul(row.createdAt)),
+    section: "Başvuru",
+    value: (row) => ({ date: todayInIstanbul(row.createdAt) }),
   },
   {
     title: "Açık Rıza Onayı",
     width: 14,
-    cell: (row) =>
-      row.consentedAt && dateCell(todayInIstanbul(row.consentedAt)),
+    section: "Başvuru",
+    value: (row) =>
+      row.consentedAt && { date: todayInIstanbul(row.consentedAt) },
   },
-  { title: "Firma Telefonu", width: 16, cell: (row) => row.companyPhone },
-  { title: "Firma Adresi", width: 40, cell: (row) => row.companyAddress },
-  { title: "Web Sitesi", width: 24, cell: (row) => row.companyWebsite },
+  {
+    title: "Firma Telefonu",
+    width: 16,
+    section: "Firma",
+    value: (row) => row.companyPhone,
+  },
+  {
+    title: "Firma Adresi",
+    width: 40,
+    section: "Firma",
+    value: (row) => row.companyAddress,
+  },
+  {
+    title: "Web Sitesi",
+    width: 24,
+    section: "Firma",
+    value: (row) => row.companyWebsite,
+  },
   {
     title: "Kuruluş Tarihi",
     width: 14,
-    cell: (row) => row.companyFoundingDate && dateCell(row.companyFoundingDate),
+    section: "Firma",
+    value: (row) =>
+      row.companyFoundingDate && { date: row.companyFoundingDate },
   },
   {
     title: "Çalışan Sayısı",
     width: 14,
-    cell: (row) =>
-      row.companyEmployeeCount === null
-        ? null
-        : { value: row.companyEmployeeCount, type: Number },
+    section: "Firma",
+    value: (row) => row.companyEmployeeCount,
   },
-  { title: "Firma Tanıtımı", width: 40, cell: (row) => row.companyIntro },
+  {
+    title: "Firma Tanıtımı",
+    width: 40,
+    section: "Firma",
+    value: (row) => row.companyIntro,
+  },
 ];
+
+function excelCell(value: ExportValue): CellObject | string | null {
+  if (value === null || value === "") return null;
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return { value, type: Number };
+  return "date" in value ? dateCell(value.date) : amountCell(value.amount);
+}
+
+function pdfText(value: ExportValue): string {
+  if (value === null || value === "") return "—";
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  return "date" in value
+    ? isoToDisplay(value.date)
+    : formatAmount(value.amount);
+}
 
 /** The Üyeler list as an .xlsx, one row per member with their company */
 function membersWorkbook(rows: ExportRow[]) {
   return writeXlsxFile(
     [
-      EXPORT_COLUMNS.map((column) => header(column.title)),
+      EXPORT_FIELDS.map((field) => header(field.title)),
       ...rows.map((row) =>
-        EXPORT_COLUMNS.map((column) => column.cell(row) || null),
+        EXPORT_FIELDS.map((field) => excelCell(field.value(row))),
       ),
     ],
     {
       sheet: "Üyeler",
       stickyRowsCount: 1,
-      columns: EXPORT_COLUMNS.map(({ width }) => ({ width })),
+      columns: EXPORT_FIELDS.map(({ width }) => ({ width })),
     },
   ).toBuffer();
+}
+
+/**
+ * One member's PDF: every export field by section, with their photo. The
+ * Firma section is left out for a member with no company.
+ */
+async function memberPdfFile(row: ExportRow) {
+  const photo = row.photo ? await readStoredFile(row.photo) : null;
+  return memberPdf({
+    name: memberName(row),
+    subtitle:
+      [row.companyTitle, row.companyRole].filter(Boolean).join(" · ") || null,
+    photo,
+    sections: EXPORT_SECTIONS.filter(
+      (section) => section !== "Firma" || row.companyTitle !== null,
+    ).map((section) => ({
+      title: section,
+      fields: EXPORT_FIELDS.filter((field) => field.section === section).map(
+        (field) => ({ label: field.title, value: pdfText(field.value(row)) }),
+      ),
+    })),
+  });
+}
+
+/**
+ * A zip of one PDF per member, each named after them; two members with the
+ * same name get "… (2).pdf"
+ */
+async function membersPdfZip(rows: ExportRow[]) {
+  const files: Record<string, Uint8Array> = {};
+  for (const row of rows) {
+    const base = memberFileName(memberName(row), "pdf").slice(0, -4);
+    let name = `${base}.pdf`;
+    for (let n = 2; name in files; n++) name = `${base} (${n}).pdf`;
+    files[name] = await memberPdfFile(row);
+  }
+  // PDFs and their photos are compressed already
+  return zipSync(files, { level: 1 });
 }
 
 /**
@@ -878,6 +1023,19 @@ export const membersRoute = new Hono<AppEnv>()
       return xlsxResponse(c, await membersWorkbook(rows), "uyeler");
     },
   )
+  .post(
+    "/export-pdf",
+    zValidator("form", exportFormSchema, respondWithFirstIssue),
+    async (c) => {
+      const { ids } = c.req.valid("form");
+      const rows = await selectMembersForExport(ids);
+      return downloadResponse(
+        c,
+        await membersPdfZip(rows),
+        datedFileName("uyeler", "zip"),
+      );
+    },
+  )
   .get(
     "/by-representative/:id",
     zValidator("param", idParamSchema, respondWithFirstIssue),
@@ -908,10 +1066,24 @@ export const membersRoute = new Hono<AppEnv>()
       const { id } = c.req.valid("param");
       const [row] = await selectMembersForExport([id]);
       if (!row) return c.json({ error: MEMBER_NOT_FOUND_ERROR }, 404);
-      return memberXlsxResponse(
+      return downloadResponse(
         c,
         await membersWorkbook([row]),
-        memberName(row),
+        memberFileName(memberName(row), "xlsx"),
+      );
+    },
+  )
+  .get(
+    "/:id/export-pdf",
+    zValidator("param", idParamSchema, respondWithFirstIssue),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const [row] = await selectMembersForExport([id]);
+      if (!row) return c.json({ error: MEMBER_NOT_FOUND_ERROR }, 404);
+      return downloadResponse(
+        c,
+        await memberPdfFile(row),
+        memberFileName(memberName(row), "pdf"),
       );
     },
   )

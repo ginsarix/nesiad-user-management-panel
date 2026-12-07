@@ -12,14 +12,21 @@ import type { MemberDecisionInput } from "../zod-schemas/member-decision";
 import { throwResponseError } from "./errors";
 
 /**
- * Where the Excel download of the listed members is. The list filters in the
+ * Where the Excel and PDF downloads of the listed members are. The list filters in the
  * browser, so the page posts their ids (`ids`, comma-separated) in a plain form
  */
-export const MEMBERS_EXPORT_URL = "/api/members/export";
+export const MEMBERS_EXPORT_URLS = {
+  excel: "/api/members/export",
+  /** a zip of one PDF per member */
+  pdf: "/api/members/export-pdf",
+};
 
-/** One member's Excel file, named after them */
-export function memberExportUrl(id: number) {
-  return `/api/members/${id}/export`;
+/** One member's Excel and PDF files, named after them */
+export function memberExportUrls(id: number) {
+  return {
+    excel: `/api/members/${id}/export`,
+    pdf: `/api/members/${id}/export-pdf`,
+  };
 }
 
 export function logoUrl(filename: string) {
