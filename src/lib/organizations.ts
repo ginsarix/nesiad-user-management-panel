@@ -76,6 +76,10 @@ export const ORGANIZATION_SLUGS = [
 
 export type OrganizationSlug = (typeof ORGANIZATION_SLUGS)[number];
 
+export function isOrganization(value: string): value is Organization {
+  return (ORGANIZATIONS as readonly string[]).includes(value);
+}
+
 export function organizationFromSlug(slug: string): Organization | null {
   return (
     ORGANIZATIONS.find((organization) => {
@@ -88,6 +92,15 @@ export function organizationFromSlug(slug: string): Organization | null {
 export function organizationHref(organization: Organization, path?: string) {
   const base = `/organization/${ORGANIZATION_INFO[organization].slug}`;
   return path ? `${base}/${path}` : base;
+}
+
+/** "Komiteler › Eğitim Komitesi: Başkan": one group row of a member */
+export function memberOrganizationLabel(row: {
+  organization: Organization;
+  groupName: string;
+  role: string;
+}) {
+  return `${ORGANIZATION_INFO[row.organization].title} › ${row.groupName}: ${row.role}`;
 }
 
 /** "Ahmet Yılmaz: Başkan, Ayşe Demir: Üye" for the audit log */

@@ -4,7 +4,7 @@ import { parameterTable } from "@/db/schema";
 import { type AuditActor, recordAudit } from "@/lib/audit";
 import { change } from "@/lib/audit-diff";
 import {
-  ORGANIZATION_INFO,
+  memberOrganizationLabel,
   ORGANIZATIONS,
   type Organization,
   organizationPeopleText,
@@ -54,20 +54,21 @@ export type MemberOrganization = {
 };
 
 /**
- * Every group row the member is in, one entry per row (a member listed
- * twice in a group appears twice): by page, then group name, then the
- * row's place in the group.
+ * The group rows of the given members, or of everyone (null), with the
+ * member's id: by page, then group name, then the row's place in the group
  */
-export async function selectMemberOrganizations(
-  memberId: number,
-  executor: Executor = db,
-): Promise<MemberOrganization[]> {
+async function selectOrganizationRows(
+  memberIds: number[] | null,
+  executor: Executor,
+) {
+  if (memberIds?.length === 0) return [];
   // one page at a time: inside a transaction they share one connection
-  const all: MemberOrganization[] = [];
+  const all: (MemberOrganization & { memberId: number })[] = [];
   for (const organization of ORGANIZATIONS) {
     const { group, person } = ORGANIZATION_TABLES[organization];
     const rows = await executor
       .select({
+        memberId: person.memberId,
         rowId: person.id,
         groupId: group.id,
         groupName: group.name,
@@ -78,7 +79,9 @@ export async function selectMemberOrganizations(
       .from(person)
       .innerJoin(group, eq(person.groupId, group.id))
       .innerJoin(parameterTable, eq(person.roleId, parameterTable.id))
-      .where(eq(person.memberId, memberId));
+      .where(
+        memberIds === null ? undefined : inArray(person.memberId, memberIds),
+      );
 
     all.push(
       ...rows
@@ -94,20 +97,47 @@ export async function selectMemberOrganizations(
   return all;
 }
 
+/**
+ * Every group row the member is in, one entry per row (a member listed
+ * twice in a group appears twice): by page, then group name, then the
+ * row's place in the group.
+ */
+export async function selectMemberOrganizations(
+  memberId: number,
+  executor: Executor = db,
+): Promise<MemberOrganization[]> {
+  const rows = await selectOrganizationRows([memberId], executor);
+  return rows.map(({ memberId: _, ...row }) => row);
+}
+
+/**
+ * The group rows of the given members (null: everyone), keyed by member id,
+ * in the order selectMemberOrganizations gives them; members in no group
+ * are absent
+ */
+export async function selectOrganizationsByMember(
+  memberIds: number[] | null = null,
+  executor: Executor = db,
+) {
+  const byMember = new Map<number, MemberOrganization[]>();
+  for (const { memberId, ...row } of await selectOrganizationRows(
+    memberIds,
+    executor,
+  )) {
+    const rows = byMember.get(memberId);
+    if (rows) rows.push(row);
+    else byMember.set(memberId, [row]);
+  }
+  return byMember;
+}
+
 /** "Komiteler › Eğitim Komitesi: Başkan, …" for the audit log */
 export async function memberOrganizationsText(
   executor: Executor,
   memberId: number,
 ) {
   const rows = await selectMemberOrganizations(memberId, executor);
-  return (
-    rows
-      .map(
-        (row) =>
-          `${ORGANIZATION_INFO[row.organization].title} › ${row.groupName}: ${row.role}`,
-      )
-      .join(", ") || "—"
-  );
+  return rows.map(memberOrganizationLabel).join(", ") || "—";
 }
 
 /** The position after the group's last row */

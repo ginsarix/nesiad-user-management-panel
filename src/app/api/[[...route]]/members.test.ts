@@ -931,6 +931,46 @@ async function committeeRows(groupId: number) {
 }
 
 describe("member and Organizasyon", () => {
+  it("the list gives each member's group rows, in the details page's order", async () => {
+    const member = await insertMember({ lastName: `Listede ${suffix}` });
+    const loner = await insertMember({ lastName: `Grupsuz ${suffix}` });
+    const baskan = await createRole(`__test__ Liste Başkan ${suffix}`);
+    const uye = await createRole(`__test__ Liste Üye ${suffix}`);
+    const second = await insertCommittee(`__test__ Liste B ${suffix}`, [
+      { memberId: member.id, roleId: uye.id },
+    ]);
+    const first = await insertCommittee(`__test__ Liste A ${suffix}`, [
+      { memberId: member.id, roleId: baskan.id },
+      { memberId: member.id, roleId: uye.id },
+    ]);
+
+    const list = await (await membersRoute.request("/")).json();
+    const listed = list.find((m: { id: number }) => m.id === member.id);
+    expect(listed.organizations).toEqual([
+      {
+        organization: "committee",
+        groupId: first,
+        groupName: `__test__ Liste A ${suffix}`,
+        role: baskan.name,
+      },
+      {
+        organization: "committee",
+        groupId: first,
+        groupName: `__test__ Liste A ${suffix}`,
+        role: uye.name,
+      },
+      {
+        organization: "committee",
+        groupId: second,
+        groupName: `__test__ Liste B ${suffix}`,
+        role: uye.name,
+      },
+    ]);
+    expect(
+      list.find((m: { id: number }) => m.id === loner.id).organizations,
+    ).toEqual([]);
+  });
+
   it("organizations sent with the member replace only its rows", async () => {
     const member = await insertMember({ lastName: `Kurullu ${suffix}` });
     const other = await insertMember({ lastName: `Diğer ${suffix}` });
@@ -2020,6 +2060,32 @@ describe("POST /api/members/export", () => {
     expect(row).not.toContain("logo.png");
     expect(row).not.toContain("photo.jpg");
     expect(row).not.toContain("kimlik.pdf");
+  });
+
+  it("exports the member's group rows, in Excel and in the PDF", async () => {
+    const member = await insertMember({
+      firstName: "__test__ Kurullu",
+      lastName: "Dışa",
+    });
+    const role = await createRole(`__test__ Dışa Başkan ${Date.now()}`);
+    const name = `__test__ Dışa Komite ${Date.now()}`;
+    await insertCommittee(name, [
+      { memberId: member.id, roleId: role.id },
+      { memberId: member.id, roleId: role.id },
+    ]);
+    const label = `Komiteler › ${name}: ${role.name}`;
+
+    const [head, row] = await readSheet(
+      Buffer.from(await (await exportIds(String(member.id))).arrayBuffer()),
+    );
+    expect(row[head.indexOf("Organizasyonlar")]).toBe(`${label}, ${label}`);
+
+    const res = await membersRoute.request(`/${member.id}/export-pdf`);
+    const text = (await pdfPages(new Uint8Array(await res.arrayBuffer()))).join(
+      " ",
+    );
+    expect(text).toContain("Organizasyonlar");
+    expect(text).toContain(name);
   });
 
   it("exports just the header for no members", async () => {
