@@ -55,6 +55,10 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
     date: "2026-12-09",
     entries: [
       {
+        type: "new",
+        text: "Üyeler listesine Organizasyon sütunu ve filtresi eklendi; sütunda üyenin yer aldığı ilk grup ve görevi ile kaç grubu daha olduğu görünür, tamamı üzerine gelince listelenir, filtreyle bir organizasyonun ya da tek bir grubun üyeleri listelenir.",
+      },
+      {
         type: "fixed",
         text: "Genel Bakış'taki Üyeler kutucukları artık firması olmayan üyeleri saymıyor; sayılar, tıklandığında açılan Üyeler listesiyle aynı.",
       },

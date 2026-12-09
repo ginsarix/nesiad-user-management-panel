@@ -46,6 +46,7 @@ import {
 import { formatAmount } from "@/lib/money";
 import { maskNationalId } from "@/lib/national-id";
 import { NOTICE_OUTCOME_LABELS } from "@/lib/notice-outcome";
+import { memberOrganizationLabel } from "@/lib/organizations";
 import { AIDAT_NAME_KEY } from "@/lib/parameters";
 import { netgsmClient } from "@/lib/sms/netgsm";
 import { compareTr } from "@/lib/turkish";
@@ -86,6 +87,7 @@ import {
   memberOrganizationsText,
   StaleOrganizationsError,
   selectMemberOrganizations,
+  selectOrganizationsByMember,
   syncMemberOrganizations,
 } from "./member-organizations";
 import { memberPdf } from "./member-pdf";
@@ -259,24 +261,35 @@ async function listMembers() {
   const counts = companyMemberCounts();
   const accrued = aidatAccrued();
   const collected = aidatCollected();
-  const rows = await db
-    .select({
-      ...listColumns,
-      company: companySummaryColumns,
-      sectorName: sectorTable.name,
-      memberCount: counts.memberCount,
-      aidatBalance: aidatBalance(accrued, collected),
-    })
-    .from(memberTable)
-    .leftJoin(companyTable, eq(memberTable.companyId, companyTable.id))
-    .leftJoin(sectorTable, eq(companyTable.sectorId, sectorTable.id))
-    .leftJoin(counts, eq(counts.companyId, companyTable.id))
-    .leftJoin(accrued, eq(accrued.memberId, memberTable.id))
-    .leftJoin(collected, eq(collected.memberId, memberTable.id));
+  const [rows, organizations] = await Promise.all([
+    db
+      .select({
+        ...listColumns,
+        company: companySummaryColumns,
+        sectorName: sectorTable.name,
+        memberCount: counts.memberCount,
+        aidatBalance: aidatBalance(accrued, collected),
+      })
+      .from(memberTable)
+      .leftJoin(companyTable, eq(memberTable.companyId, companyTable.id))
+      .leftJoin(sectorTable, eq(companyTable.sectorId, sectorTable.id))
+      .leftJoin(counts, eq(counts.companyId, companyTable.id))
+      .leftJoin(accrued, eq(accrued.memberId, memberTable.id))
+      .leftJoin(collected, eq(collected.memberId, memberTable.id)),
+    selectOrganizationsByMember(),
+  ]);
 
   return rows.map(({ company, sectorName, memberCount, ...member }) => ({
     ...member,
     name: memberName(member),
+    organizations: (organizations.get(member.id) ?? []).map(
+      ({ organization, groupId, groupName, role }) => ({
+        organization,
+        groupId,
+        groupName,
+        role,
+      }),
+    ),
     company: company && {
       ...company,
       sectorName,
@@ -347,8 +360,12 @@ async function selectMembersForExport(ids: number[]) {
     .leftJoin(collected, eq(collected.memberId, memberTable.id))
     .where(inArray(memberTable.id, ids));
 
+  const organizations = await selectOrganizationsByMember(ids);
   const byId = new Map(rows.map((row) => [row.id, row]));
-  return ids.flatMap((id) => byId.get(id) ?? []);
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [{ ...row, organizations: organizations.get(id) ?? [] }] : [];
+  });
 }
 
 type ExportRow = Awaited<ReturnType<typeof selectMembersForExport>>[number];
@@ -421,6 +438,13 @@ const EXPORT_FIELDS: {
     width: 14,
     section: "Üyelik",
     value: (row) => row.aidatBalance && { amount: row.aidatBalance },
+  },
+  {
+    title: "Organizasyonlar",
+    width: 40,
+    section: "Üyelik",
+    value: (row) =>
+      row.organizations.map(memberOrganizationLabel).join(", ") || null,
   },
   {
     title: "Doğum Tarihi",

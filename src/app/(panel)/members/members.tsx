@@ -42,6 +42,13 @@ import { getSectors, type Sector } from "@/lib/fetches/sector";
 import { rememberListSearch } from "@/lib/list-href";
 import type { MemberStatus } from "@/lib/member-status";
 import { formatAmount } from "@/lib/money";
+import {
+  isOrganization,
+  memberOrganizationLabel,
+  ORGANIZATION_INFO,
+  ORGANIZATIONS,
+  type Organization,
+} from "@/lib/organizations";
 import { compareTr, foldTr } from "@/lib/turkish";
 import { CompanyLogo, SeniorityBadge } from "./_components/member-info";
 
@@ -160,6 +167,34 @@ const columns = helper.columns([
       </span>
     ),
   }),
+  helper.accessor(
+    (member) =>
+      member.organizations.map(memberOrganizationLabel).join(", ") || undefined,
+    {
+      id: "organizations",
+      header: "Organizasyon",
+      sortFn: sortTr,
+      sortUndefined: "last",
+      // the first group row, cut off, and how many more; all on hover
+      cell: ({ row }) => {
+        const labels = row.original.organizations.map(memberOrganizationLabel);
+        if (labels.length === 0) return orDash(null);
+        return (
+          <span
+            className="flex max-w-60 items-center gap-1.5"
+            title={labels.join("\n")}
+          >
+            <span className="truncate">{labels[0]}</span>
+            {labels.length > 1 && (
+              <span className="shrink-0 rounded-sm bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
+                +{labels.length - 1}
+              </span>
+            )}
+          </span>
+        );
+      },
+    },
+  ),
   helper.accessor("mobilePhone", {
     header: "Cep Telefonu",
     enableSorting: false,
@@ -261,6 +296,7 @@ const ALL_COLUMNS = [
   ...APPLICATION_COLUMNS,
   "companyRole",
   "sector",
+  "organizations",
   "memberLoginDate",
   "aidat",
   "seniority",
@@ -315,6 +351,7 @@ const SORTABLE_COLUMNS = [
   "aidat",
   "seniority",
   "appliedAt",
+  "organizations",
 ];
 
 /** Applications are read newest first; members by name */
@@ -347,6 +384,77 @@ function parseSector(value: string | null) {
   return value && Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+/** A whole Organizasyon page, or one group on it */
+type OrganizationFilter = {
+  organization: Organization;
+  groupId: number | null;
+};
+
+/** `?org=committee` (the whole page) / `?org=committee:12` (one group) */
+function parseOrganization(value: string | null): OrganizationFilter | null {
+  const [organization, group] = (value ?? "").split(":");
+  if (!isOrganization(organization)) return null;
+  if (group === undefined) return { organization, groupId: null };
+  const groupId = Number(group);
+  return Number.isSafeInteger(groupId) && groupId > 0
+    ? { organization, groupId }
+    : null;
+}
+
+function serializeOrganization({ organization, groupId }: OrganizationFilter) {
+  return groupId === null ? organization : `${organization}:${groupId}`;
+}
+
+function matchesOrganization(
+  member: MemberListItem,
+  filter: OrganizationFilter | null,
+) {
+  return (
+    !filter ||
+    member.organizations.some(
+      (row) =>
+        row.organization === filter.organization &&
+        (filter.groupId === null || row.groupId === filter.groupId),
+    )
+  );
+}
+
+/**
+ * "Tüm organizasyonlar", then each page that has someone in a group,
+ * followed by those groups by name. Groups no member is in aren't offered:
+ * they would list nobody.
+ */
+function organizationItems(members: MemberListItem[]) {
+  const groups = new Map<
+    string,
+    { organization: Organization; groupId: number; groupName: string }
+  >();
+  for (const member of members) {
+    for (const row of member.organizations) {
+      groups.set(serializeOrganization(row), row);
+    }
+  }
+  const items: { value: string | null; label: string; group: boolean }[] = [
+    { value: null, label: "Tüm organizasyonlar", group: false },
+  ];
+  for (const organization of ORGANIZATIONS) {
+    const pageGroups = [...groups.values()]
+      .filter((group) => group.organization === organization)
+      .sort((a, b) => compareTr(a.groupName, b.groupName));
+    if (pageGroups.length === 0) continue;
+    const title = ORGANIZATION_INFO[organization].title;
+    items.push({ value: organization, label: title, group: false });
+    for (const group of pageGroups) {
+      items.push({
+        value: serializeOrganization(group),
+        label: `${title} › ${group.groupName}`,
+        group: true,
+      });
+    }
+  }
+  return items;
+}
+
 const emptyMembers: MemberListItem[] = [];
 const emptySectors: Sector[] = [];
 
@@ -363,6 +471,10 @@ export function Members({
   const [status, setStatus] = useState(() =>
     parseStatus(searchParams.get("status")),
   );
+  const [organization, setOrganization] = useState(() => {
+    const parsed = parseOrganization(searchParams.get("org"));
+    return parsed && serializeOrganization(parsed);
+  });
   const [sorting, setSorting] = useState(() =>
     parseSort(
       searchParams.get("sort"),
@@ -377,6 +489,7 @@ export function Members({
     if (query) params.set("q", query);
     if (sector) params.set("sector", String(sector));
     if (status !== "active") params.set("status", status);
+    if (organization) params.set("org", organization);
     const sort = serializeSort(sorting, status);
     if (sort) params.set("sort", sort);
 
@@ -387,7 +500,7 @@ export function Members({
       "",
       search ? `?${search}` : window.location.pathname,
     );
-  }, [query, sector, status, sorting]);
+  }, [query, sector, status, organization, sorting]);
 
   const { data: members = emptyMembers, isError } = useQuery({
     queryKey: ["members"],
@@ -441,12 +554,27 @@ export function Members({
             // lets "5321234567" match "0532 123 45 67"
             member.mobilePhone?.replace(/\D/g, ""),
             member.email,
+            ...member.organizations.map(memberOrganizationLabel),
           ]
             .filter(Boolean)
             .join(" "),
         ),
       })),
     [members],
+  );
+
+  const organizationOptions = useMemo(
+    () => organizationItems(members),
+    [members],
+  );
+
+  // a group no one is in any more (or a mistyped link) filters nothing
+  const organizationFilter = useMemo(
+    () =>
+      organizationOptions.some((item) => item.value === organization)
+        ? parseOrganization(organization)
+        : null,
+    [organizationOptions, organization],
   );
 
   const filteredMembers = useMemo(() => {
@@ -456,10 +584,11 @@ export function Members({
         ({ member, text }) =>
           matchesStatus(member, status) &&
           (!sector || member.company?.sectorId === sector) &&
+          matchesOrganization(member, organizationFilter) &&
           (!needle || text.includes(needle)),
       )
       .map(({ member }) => member);
-  }, [searchIndex, query, sector, status]);
+  }, [searchIndex, query, sector, status, organizationFilter]);
 
   const [columnVisibility, setColumnVisibility] = usePersistedColumnVisibility(
     "members-v2",
@@ -497,7 +626,7 @@ export function Members({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Ad, firma, telefon veya e-posta ara"
+            placeholder="Ad, firma, organizasyon, telefon veya e-posta ara"
             aria-label="Üye ara"
             className="bg-card pl-8"
           />
@@ -509,6 +638,36 @@ export function Members({
           <SelectContent>
             {sectorItems.map((item) => (
               <SelectItem key={item.value ?? "all"} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          items={organizationOptions}
+          value={organizationFilter && organization}
+          onValueChange={setOrganization}
+        >
+          <SelectTrigger
+            aria-label="Organizasyon"
+            className="min-w-44 max-w-60 bg-card"
+          >
+            <SelectValue className="min-w-0">
+              {(value: string | null) => (
+                <span className="truncate">
+                  {organizationOptions.find((item) => item.value === value)
+                    ?.label ?? "Tüm organizasyonlar"}
+                </span>
+              )}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent className="w-auto min-w-(--anchor-width) max-w-[min(28rem,var(--available-width))]">
+            {organizationOptions.map((item) => (
+              <SelectItem
+                key={item.value ?? "all"}
+                value={item.value}
+                className={item.group ? "pl-5" : undefined}
+              >
                 {item.label}
               </SelectItem>
             ))}
