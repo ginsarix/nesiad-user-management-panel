@@ -277,7 +277,12 @@ describe("GET /api/dashboard", () => {
     const body = await getDashboard();
     const { candidates } = body.attention;
     expect(candidates.count).toBeGreaterThanOrEqual(1);
-    expect(candidates.count).toBe(body.memberCounts.candidate);
+    // the tiles leave out members without a company, as the Üyeler list
+    // does, but every waiting application is counted; this test's Aday has
+    // none, and both counts come from one query
+    expect(candidates.count).toBeGreaterThanOrEqual(
+      body.memberCounts.candidate + 1,
+    );
     expect(candidates.oldest.map((c: { id: number }) => c.id)).toContain(
       m.candidate,
     );

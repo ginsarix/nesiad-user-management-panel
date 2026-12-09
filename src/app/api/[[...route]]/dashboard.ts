@@ -52,17 +52,31 @@ import type { AppEnv } from "./env";
 import { memberNameSql } from "./member-rows";
 import { sumOfAmounts } from "./payment-queries";
 
-/** Members by status, every status present */
+/**
+ * Members by status, every status present: `all` counts everyone, `listed`
+ * only members with a company, as the Üyeler list's status filters show them
+ */
 async function memberCounts() {
   const rows = await db
-    .select({ status: memberTable.status, count: count() })
+    .select({
+      status: memberTable.status,
+      all: count(),
+      listed: count(memberTable.companyId),
+    })
     .from(memberTable)
     .groupBy(memberTable.status);
-  const counts = Object.fromEntries(
-    MEMBER_STATUSES.map((status) => [status, 0]),
-  ) as Record<MemberStatus, number>;
-  for (const row of rows) counts[row.status] = row.count;
-  return counts;
+  const zeros = () =>
+    Object.fromEntries(MEMBER_STATUSES.map((status) => [status, 0])) as Record<
+      MemberStatus,
+      number
+    >;
+  const all = zeros();
+  const listed = zeros();
+  for (const row of rows) {
+    all[row.status] = row.all;
+    listed[row.status] = row.listed;
+  }
+  return { all, listed };
 }
 
 /** The applications waiting longest for a decision, with the applicant's name and company */
@@ -369,7 +383,8 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
     today,
     year,
     attention: {
-      candidates: { count: statusCounts.candidate, oldest: candidates },
+      // every application waiting for a decision, with a company or not
+      candidates: { count: statusCounts.all.candidate, oldest: candidates },
       celebrations: {
         autoEnabled: smsSettings.autoEnabled,
         items: celebrations.map((cel) => ({
@@ -387,7 +402,7 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
       },
       failedSms: unsentSms,
     },
-    memberCounts: statusCounts,
+    memberCounts: statusCounts.listed,
     money: {
       monthly: months.map((month) => ({
         month,
