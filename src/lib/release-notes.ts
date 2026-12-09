@@ -52,6 +52,15 @@ export type ReleaseVersion = {
  */
 export const RELEASE_VERSIONS: ReleaseVersion[] = [
   {
+    date: "2026-12-09",
+    entries: [
+      {
+        type: "fixed",
+        text: "Genel Bakış'taki Üyeler kutucukları artık firması olmayan üyeleri saymıyor; sayılar, tıklandığında açılan Üyeler listesiyle aynı.",
+      },
+    ],
+  },
+  {
     date: "2026-12-07",
     entries: [
       {
