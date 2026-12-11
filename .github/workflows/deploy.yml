@@ -170,7 +170,7 @@ jobs:
         run: |
           build_id=$(cat .next/BUILD_ID)
           for attempt in $(seq 1 20); do
-            if curl -fsS "$APP_URL/login" | grep -qF "$build_id"; then
+            if curl -fsS "$APP_URL/login" | grep -qF -- "$build_id"; then
               echo "Live: build $build_id"
               exit 0
             fi
