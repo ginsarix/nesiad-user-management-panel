@@ -317,7 +317,7 @@ function CompanyFields({
         label="Kuruluş Tarihi"
       />
       <Field>
-        <FieldLabel htmlFor="companyRole">Görev</FieldLabel>
+        <FieldLabel htmlFor="companyRole">Firmadaki Görevi</FieldLabel>
         <Input
           id="companyRole"
           autoComplete="off"

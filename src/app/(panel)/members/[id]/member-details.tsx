@@ -199,7 +199,7 @@ function CompanySection({ member }: { member: MemberDetailsData }) {
 
 function companyFields(member: MemberDetailsData, company: MemberCompany) {
   return [
-    { label: "Görev", value: member.companyRole },
+    { label: "Firmadaki Görevi", value: member.companyRole },
     { label: "Sektör", value: company.sectorName },
     { label: "Telefon", value: company.phone },
     { label: "Adres", value: company.address },

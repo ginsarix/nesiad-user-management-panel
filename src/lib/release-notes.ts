@@ -52,11 +52,15 @@ export type ReleaseVersion = {
  */
 export const RELEASE_VERSIONS: ReleaseVersion[] = [
   {
-    date: "2026-12-09",
+    date: "2026-12-11",
     entries: [
       {
         type: "new",
         text: "Üyeler listesine Organizasyon sütunu ve filtresi eklendi; sütunda üyenin yer aldığı ilk grup ve görevi ile kaç grubu daha olduğu görünür, tamamı üzerine gelince listelenir, filtreyle bir organizasyonun ya da tek bir grubun üyeleri listelenir.",
+      },
+      {
+        type: "changed",
+        text: 'Üyenin firmadaki "Görev" alanının adı, Dernek Görevi ile karışmaması için üye formunda, üye detay sayfasında, Üyeler tablosunda ve Excel/PDF çıktılarında "Firmadaki Görevi" oldu.',
       },
       {
         type: "fixed",

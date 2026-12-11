@@ -142,7 +142,7 @@ const columns = helper.columns([
     },
   }),
   helper.accessor("companyRole", {
-    header: "Görev",
+    header: "Firmadaki Görevi",
     sortFn: sortTr,
     cell: (info) => (
       <span

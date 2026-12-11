@@ -171,7 +171,7 @@ describe("audit log of panel data", () => {
     expect(row.entityLabel).toBe("__test__ Silinecek");
     expect(row.details).toEqual(
       expect.arrayContaining([
-        { label: "Görev", value: "Ortak" },
+        { label: "Firmadaki Görevi", value: "Ortak" },
         { label: "Firma: Ünvan", value: "__test__ Silinecek Firma" },
       ]),
     );

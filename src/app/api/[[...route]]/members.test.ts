@@ -269,7 +269,7 @@ describe("POST /api/members", () => {
     expect(entry.details).toEqual(
       expect.arrayContaining([
         { label: "Adı", value: "__test__ Ayşe" },
-        { label: "Görev", value: "Genel Müdür" },
+        { label: "Firmadaki Görevi", value: "Genel Müdür" },
         { label: "Firma: Ünvan", value: title },
         { label: "Firma: Sektör", value: sector.name },
         { label: "Firma: Telefon", value: "0384 000 00 00" },
@@ -2041,7 +2041,7 @@ describe("POST /api/members/export", () => {
 
     const row = data[1];
     expect(row[column("Firma")]).toBe("__test__ Excel Firma");
-    expect(row[column("Görev")]).toBe("Müdür");
+    expect(row[column("Firmadaki Görevi")]).toBe("Müdür");
     expect(row[column("Sektör")]).toBe(sector.name);
     expect(row[column("TC Kimlik No")]).toBe("01234567890");
     expect(row[column("Cinsiyet")]).toBe("Kadın");

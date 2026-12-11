@@ -106,7 +106,7 @@ class NoCompanyError extends Error {}
 const memberAuditSpec: AuditSpec = {
   firstName: { label: "Adı", format: formatAudit.text },
   lastName: { label: "Soyadı", format: formatAudit.text },
-  companyRole: { label: "Görev", format: formatAudit.text },
+  companyRole: { label: "Firmadaki Görevi", format: formatAudit.text },
   status: { label: "Durum", format: formatAudit.memberStatus },
   memberLoginDate: { label: "Üye Giriş Tarihi", format: formatAudit.date },
   email: { label: "E-posta", format: formatAudit.text },
@@ -409,7 +409,7 @@ const EXPORT_FIELDS: {
     value: (row) => row.companyTitle,
   },
   {
-    title: "Görev",
+    title: "Firmadaki Görevi",
     width: 16,
     section: "Firma",
     value: (row) => row.companyRole,
