@@ -50,6 +50,7 @@ const m = {
   paying: 0,
   aidatPaid: 0,
   aidatLastYear: 0,
+  topCollector: 0,
 };
 const p = { collectionCategory: 0, paymentCategory: 0 };
 const sms = {
@@ -142,6 +143,8 @@ beforeAll(async () => {
   m.passive = await insertMember({ status: "passive", companyId: company.id });
   m.aidatPaid = await insertMember({});
   m.aidatLastYear = await insertMember({});
+  // Pasif, to show every status counts among the top collectors
+  m.topCollector = await insertMember({ status: "passive" });
 
   p.collectionCategory = await insertParameter("collection_category");
   p.paymentCategory = await insertParameter("payment_category");
@@ -189,6 +192,14 @@ beforeAll(async () => {
       amount: "10.00",
       date: `${Number(today.slice(0, 4)) - 1}-12-31`,
     },
+    // more than any real member, so it tops the list; two rows to count
+    ...["600000000.00", "300000000.50"].map((amount) => ({
+      memberId: m.topCollector,
+      categoryId: aidat,
+      cashAccountId,
+      amount,
+      date: today,
+    })),
   ]);
 
   const title = `__test__ Dashboard ${tag}`;
@@ -348,7 +359,7 @@ describe("GET /api/dashboard", () => {
     );
   });
 
-  it("breaks this year's money down by Tür and lists active projects", async () => {
+  it("breaks this year's money down by Tür", async () => {
     const { money } = await getDashboard();
     expect(
       money.collectionsByCategory.find(
@@ -360,9 +371,21 @@ describe("GET /api/dashboard", () => {
         (c: { id: number }) => c.id === p.paymentCategory,
       ),
     ).toMatchObject({ count: 1, total: "40.50" });
-    expect(
-      money.activeProjects.find((c: { id: number }) => c.id === ids.project),
-    ).toMatchObject({ count: 1, total: "100.00" });
+  });
+
+  it("lists this year's top 10 collecting members, largest first", async () => {
+    const { topCollectingMembers: top } = (await getDashboard()).money;
+    expect(top.length).toBeLessThanOrEqual(10);
+    expect(top[0]).toEqual({
+      id: m.topCollector,
+      name: `__test__ Dashboard ${tag}`,
+      count: 2,
+      total: "900000000.50",
+    });
+    const totals = top.map((row: { total: string }) => cents(row.total));
+    expect(totals).toEqual(
+      [...totals].sort((a: bigint, b: bigint) => (a < b ? 1 : a > b ? -1 : 0)),
+    );
   });
 
   it("lists at most 5 Aktif cash accounts in Turkish name order", async () => {

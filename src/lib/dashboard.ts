@@ -18,6 +18,8 @@ export const CHART_MONTHS = 12;
 export const JOIN_YEARS = 10;
 /** How many Kasa - Banka accounts are listed */
 export const CASH_ACCOUNT_LIST_SIZE = 5;
+/** How many members "En fazla tahsilat yapan üyeler" lists */
+export const TOP_COLLECTING_MEMBERS_SIZE = 10;
 
 /**
  * The first Kasa - Banka accounts by name, in the Kasa - Banka list's

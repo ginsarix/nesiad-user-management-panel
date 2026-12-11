@@ -23,7 +23,6 @@ import {
   memberTable,
   parameterTable,
   paymentTable,
-  projectTable,
   sectorTable,
   smsSendTable,
 } from "@/db/schema";
@@ -38,6 +37,7 @@ import {
   joinYears,
   RECENT_AUDIT_SIZE,
   seniorityBuckets,
+  TOP_COLLECTING_MEMBERS_SIZE,
   yearBounds,
 } from "@/lib/dashboard";
 import { todayInIstanbul } from "@/lib/dates";
@@ -200,24 +200,24 @@ function paymentsByCategory(from: string, to: string) {
     .orderBy(desc(sql`sum(${paymentTable.amount})`), asc(parameterTable.name));
 }
 
-/** Aktif projeler with everything collected for them, largest first */
-function activeProjects() {
+/**
+ * The members with the most tahsilat dated this year, largest first; every
+ * status counts, since a member who has since become Pasif still paid
+ */
+function topCollectingMembers(from: string, to: string) {
   return db
     .select({
-      id: projectTable.id,
-      name: projectTable.name,
-      number: projectTable.number,
-      count: count(collectionTable.id),
+      id: memberTable.id,
+      name: memberNameSql(),
+      count: count(),
       total: sumOfCollected(),
     })
-    .from(projectTable)
-    .leftJoin(collectionTable, eq(collectionTable.projectId, projectTable.id))
-    .where(eq(projectTable.active, true))
-    .groupBy(projectTable.id)
-    .orderBy(
-      desc(sql`coalesce(sum(${collectionTable.amount}), 0)`),
-      asc(projectTable.name),
-    );
+    .from(collectionTable)
+    .innerJoin(memberTable, eq(collectionTable.memberId, memberTable.id))
+    .where(between(collectionTable.date, from, to))
+    .groupBy(memberTable.id)
+    .orderBy(desc(sql`sum(${collectionTable.amount})`), asc(memberNameSql()))
+    .limit(TOP_COLLECTING_MEMBERS_SIZE);
 }
 
 /** Aktif Kasa - Banka accounts with their current Bakiye: the first few by name and the total */
@@ -354,7 +354,7 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
     monthly,
     byCollectionCategory,
     byPaymentCategory,
-    projects,
+    topMembers,
     cashAccounts,
     withoutAidat,
     bySector,
@@ -370,7 +370,7 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
     monthlyTotals(chartFrom, to),
     collectionsByCategory(from, to),
     paymentsByCategory(from, to),
-    activeProjects(),
+    topCollectingMembers(from, to),
     activeCashAccounts(),
     membersWithoutAidat(from, to),
     membersBySector(),
@@ -411,7 +411,7 @@ export const dashboardRoute = new Hono<AppEnv>().get("/", async (c) => {
       })),
       collectionsByCategory: byCollectionCategory,
       paymentsByCategory: byPaymentCategory,
-      activeProjects: projects,
+      topCollectingMembers: topMembers,
       cashAccounts,
       membersWithoutAidat: withoutAidat,
     },

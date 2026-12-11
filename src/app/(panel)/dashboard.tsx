@@ -11,6 +11,7 @@ import {
   CASH_ACCOUNT_LIST_SIZE,
   CELEBRATION_DAYS,
   FAILED_SMS_DAYS,
+  TOP_COLLECTING_MEMBERS_SIZE,
 } from "@/lib/dashboard";
 import { isoToDisplay, parseIsoDate, todayInIstanbul } from "@/lib/dates";
 import {
@@ -91,16 +92,19 @@ export function Dashboard() {
               }))}
             />
           </Panel>
-          <Panel title="Aktif projeler" note="Toplam tahsilat">
+          <Panel
+            title={`En fazla tahsilat yapan ${TOP_COLLECTING_MEMBERS_SIZE} üye`}
+            note={String(data.year)}
+          >
             <BarList
-              empty="Aktif proje yok"
-              items={data.money.activeProjects.map((p) => ({
-                key: p.id,
-                label: p.name,
-                href: `/projects/${p.id}`,
-                value: Number(p.total),
-                display: formatAmount(p.total),
-                note: p.number,
+              empty="Bu yıl tahsilat yok"
+              items={data.money.topCollectingMembers.map((m) => ({
+                key: m.id,
+                label: m.name,
+                href: `/collections?member=${m.id}&${yearParams(data.year)}`,
+                value: Number(m.total),
+                display: formatAmount(m.total),
+                note: `${m.count} tahsilat`,
               }))}
             />
           </Panel>

@@ -56,6 +56,14 @@ export const RELEASE_VERSIONS: ReleaseVersion[] = [
     entries: [
       {
         type: "new",
+        text: 'Genel Bakış\'ın Finans bölümüne, bu yıl en fazla tahsilat yapılan 10 üyeyi toplam tutarlarıyla gösteren "En fazla tahsilat yapan 10 üye" kutusu eklendi; bir üyeye tıklanınca o üyenin bu yılki tahsilatları listelenir.',
+      },
+      {
+        type: "removed",
+        text: "Genel Bakış'taki Aktif projeler kutusu kaldırıldı; projelerin toplam tahsilatları Projeler sayfasında görülebilir.",
+      },
+      {
+        type: "new",
         text: "Üyeler listesine Organizasyon sütunu ve filtresi eklendi; sütunda üyenin yer aldığı ilk grup ve görevi ile kaç grubu daha olduğu görünür, tamamı üzerine gelince listelenir, filtreyle bir organizasyonun ya da tek bir grubun üyeleri listelenir.",
       },
       {
